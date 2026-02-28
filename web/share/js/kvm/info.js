@@ -34,8 +34,12 @@ export function Info() {
 
 	var __health_state = null;
 	var __fan_state = null;
+	var __nanokvm_version = "0.0.0";
+	var __pikvm_version = "0.0.0";
 
 	var __init__ = function() {
+		__getNanoKVMVersion();
+		__getPiKVMVersion();
 	};
 
 	/************************************************************************/
@@ -186,13 +190,47 @@ export function Info() {
 		}
 	};
 
+	var __getNanoKVMVersion = function() {
+		tools.httpGet("api/nanokvm/nanokvm_version", null, function(http) {
+			if (http.status === 200) {
+				try {
+					let response = JSON.parse(http.responseText);
+					if (response.result && response.result.version) {
+						__nanokvm_version = response.result.version;
+					}
+				} catch (e) {
+					console.error("Failed to parse NanoKVM version response:", e);
+				}
+			}
+		});
+	};
+
+	var __getPiKVMVersion = function() {
+		tools.httpGet("api/nanokvm/pikvm_version", null, function(http) {
+			if (http.status === 200) {
+				try {
+					let response = JSON.parse(http.responseText);
+					if (response.result && response.result.version) {
+						__pikvm_version = response.result.version;
+					}
+				} catch (e) {
+					console.error("Failed to parse PiKVM version response:", e);
+				}
+			}
+		});
+	};
+
 	var __setStateSystem = function(state) {
 		let p = state.platform;
 		let s = state.streamer;
 		$("about-version").innerHTML = `
 			Base: ${__commented(tools.escape(p.base))}
 			<hr>
-			Platform: ${__commented(tools.escape(p.model + "-" + p.video + "-" + p.board))}
+			Platform: ${__commented(tools.escape("NanoKVM Pro"))}
+			<hr>
+			PiKVM version: ${__commented(tools.escape("v" + __pikvm_version))}
+			<hr>
+			NanoKVM version: ${__commented(tools.escape("v" + __nanokvm_version))}
 			<hr>
 			Serial: ${__commented(tools.escape(p.serial))}
 			<hr>

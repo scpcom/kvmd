@@ -3,7 +3,7 @@ Description=PiKVM - The main daemon
 After=network.target network-online.target nss-lookup.target
 
 [Service]
-User=kvmd
+User=root
 Group=kvmd
 Type=simple
 Restart=always
@@ -12,7 +12,9 @@ AmbientCapabilities=CAP_NET_RAW
 
 ExecStart=/usr/bin/kvmd --run
 TimeoutStopSec=10
-KillMode=mixed
+KillMode=process
+
+Environment="LD_LIBRARY_PATH=/opt/lib"
 
 [Install]
 WantedBy=multi-user.target

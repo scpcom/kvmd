@@ -116,7 +116,84 @@ export function Gpio(__recorder) {
 			}
 		}
 		html += "</table>";
+
+		html += `
+			<hr>
+			<table class="kv">
+				<tr>
+					<td colspan="2">
+						<div style="display: flex; justify-content: space-between; align-items: center; padding: 12px 18px; width: 100%;">
+							<div style="display: flex; align-items: center; gap: 15px;">
+							<h4 style="margin: 0;">SSH</h4>
+							<div class="switch-box">
+								<input type="checkbox" id="ssh-switch">
+								<label for="ssh-switch">
+								<span class="switch-inner"></span>
+								<span class="switch"></span>
+								</label>
+							</div>
+							</div>
+							<div style="display: flex; align-items: center; gap: 15px;">
+							<h4 style="margin: 0;">mDNS</h4>
+							<div class="switch-box">
+								<input type="checkbox" id="mdns-switch">
+								<label for="mdns-switch">
+								<span class="switch-inner"></span>
+								<span class="switch"></span>
+								</label>
+							</div>
+							</div>
+						</div>
+					</td>
+				</tr>
+				<tr>
+					<td align="center" colspan="2">
+						<div style="display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 6px 18px;">
+						<h4 style="margin: 0;">Loop Out</h4>
+							<div class="switch-box">
+								<input type="checkbox" id="loop-out-switch">
+								<label for="loop-out-switch">
+								<span class="switch-inner"></span>
+								<span class="switch"></span>
+								</label>
+							</div>
+						</div>
+					</td>
+				</tr>
+				<tr>
+					<td align="center" colspan="2">
+						<div style="display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 6px 18px;">
+						<h4 style="margin: 0;">Reset HDMI</h4>
+						<div style="margin-left: auto;">
+							<button class="button" id="reset-hdmi">Reset</button>
+						</div>
+						</div>
+					</td>
+				</tr>
+				<tr>
+					<td align="center" colspan="2">
+						<div style="display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 6px 18px;">
+						<h4 style="margin: 0;">Switch to NanoKVM</h4>
+						<div style="margin-left: auto;">
+							<button class="button" id="switch-to-nanokvm">Switch Now</button>
+						</div>
+						</div>
+					</td>
+				</tr>
+			</table>
+		`;
+
 		$("gpio-menu").innerHTML = html;
+
+		tools.el.setOnClick($("reset-hdmi"), () => __clickResetHDMIButton(true));
+		tools.el.setOnClick($("switch-to-nanokvm"), () => __clickSwitchToNanoKvmButton(true));
+
+		__initSshSwitch($("ssh-switch"));
+		tools.el.setOnClick($("ssh-switch"), () => __clickSshSwitch($("ssh-switch")), false);
+		__initMdnsSwitch($("mdns-switch"));
+		tools.el.setOnClick($("mdns-switch"), () => __clickMdnsSwitch($("mdns-switch")), false);
+		__initLoopOutSwitch($("loop-out-switch"));
+		tools.el.setOnClick($("loop-out-switch"), () => __clickLoopOutSwitch($("loop-out-switch")), false);
 
 		for (let ch in model.scheme.outputs) {
 			for (let el of $$(`__gpio-switch-${ch}`)) {
@@ -249,6 +326,120 @@ export function Gpio(__recorder) {
 				wm.error("Performing another operation for this GPIO channel.<br>Please try again later.");
 			} else if (http.status !== 200) {
 				wm.error("GPIO error", http.responseText);
+			}
+		});
+	};
+
+	var __clickResetHDMIButton = function(reset_hdmi) {
+		wm.confirm(`Are you sure you want to reset HDMI?`).then(function(ok) {
+			if (ok) {
+				tools.httpPost("api/nanokvm/reset_hdmi", {"reset_hdmi": reset_hdmi}, function(http) {
+					if (http.status !== 200) {
+						wm.error("Can't reset HDMI", http.responseText);
+					}
+				});
+			}
+		});
+	};
+
+	var __clickSwitchToNanoKvmButton = function(switch_to_nanokvm) {
+		wm.confirm(`Are you sure you want to switch to NanoKVM? <br> Warning! This will reboot the system.`).then(function(ok) {
+			if (ok) {
+				tools.httpPost("api/nanokvm/switch_to_nanokvm", {"switch_to_nanokvm": switch_to_nanokvm}, function(http) {
+					if (http.status !== 200) {
+						wm.error("Can't switch to NanoKVM", http.responseText);
+					}
+				});
+			}
+		});
+	};
+
+	var __initSshSwitch = function(el) {
+		tools.httpPost("api/nanokvm/ssh_status", {}, function(http) {
+			if (http.status === 200) {
+				try {
+					let response = JSON.parse(http.responseText);
+					if (response.result && response.result.active) {
+						el.checked = true;
+					} else {
+						el.checked = false;
+					}
+				} catch (e) {
+					console.error("Failed to parse SSH status response:", e);
+				}
+			} else {
+				console.error("Failed to get SSH status:", http.responseText);
+			}
+		});
+	};
+
+	var __clickSshSwitch = function(el) {
+		let to = (el.checked ? "1" : "0");
+		console.log("SSH switch: " + to);
+		tools.httpPost("api/nanokvm/ssh_switch", {"state": to}, function(http) {
+			if (http.status !== 200) {
+				el.checked = !el.checked;
+				wm.error("SSH switch error", http.responseText);
+			}
+		});
+	};
+
+	var __initMdnsSwitch = function(el) {
+		tools.httpPost("api/nanokvm/mdns_status", {}, function(http) {
+			if (http.status === 200) {
+				try {
+					let response = JSON.parse(http.responseText);
+					if (response.result && response.result.active) {
+						el.checked = true;
+					} else {
+						el.checked = false;
+					}
+				} catch (e) {
+					console.error("Failed to parse mDNS status response:", e);
+				}
+			} else {
+				console.error("Failed to get mDNS status:", http.responseText);
+			}
+		});
+	};
+
+	var __clickMdnsSwitch = function(el) {
+		let to = (el.checked ? "1" : "0");
+		console.log("mDNS switch: " + to);
+		tools.httpPost("api/nanokvm/mdns_switch", {"state": to}, function(http) {
+			if (http.status !== 200) {
+				el.checked = !el.checked;
+				wm.error("mDNS switch error", http.responseText);
+			}
+		});
+	};
+
+	var __initLoopOutSwitch = function(el) {
+		tools.httpPost("api/nanokvm/loop_out_status", {}, function(http) {
+			if (http.status === 200) {
+				try {
+					let response = JSON.parse(http.responseText);
+					if (response.result && response.result.active) {
+						el.checked = true;
+					} else {
+						el.checked = false;
+					}
+				} catch (e) {
+					console.error("Failed to parse loop out status response:", e);
+				}
+			} else {
+				console.error("Failed to get loop out status:", http.responseText);
+			}
+		});
+	};
+
+	var __clickLoopOutSwitch = function(el) {
+		let to = (el.checked ? "1" : "0");
+		console.log("Loop Out switch: " + to);
+		tools.httpPost("api/nanokvm/loop_out_switch", {"state": to}, function(http) {
+			if (http.status !== 200) {
+				el.checked = !el.checked;
+				wm.error("Loop Out switch error", http.responseText);
 			}
 		});
 	};

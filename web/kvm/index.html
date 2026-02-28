@@ -59,7 +59,14 @@
   </head>
   <body class="body-no-select">
     <ul id="navbar">
-      <li class="left"><a id="logo" href="../">&larr;&nbsp;&nbsp;<img class="svg-gray" src="../share/svg/logo.svg" alt="&amp;pi;-kvm"></a></li>
+      <li class="left">
+        <a id="logo" href="../" style="display: flex; align-items: center;">
+            &larr;&nbsp;&nbsp;
+            <img class="svg-gray" src="../share/svg/logo.svg" alt="&amp;pi;-kvm" style="vertical-align: middle">
+            &nbsp;
+            <img src="../share/png/sipeed_logo.png" alt="sipeed" height="150" style="vertical-align: middle">
+        </a>
+      </li>
       <div class="hidden" id="hw-health-dropdown">
         <li class="left"><a class="menu-button" href="#"><img class="hidden" id="hw-health-undervoltage-led" src="../share/svg/led-undervoltage.svg"><img class="hidden" id="hw-health-overheating-led" src="../share/svg/led-overheating.svg"></a>
           <div class="menu">
@@ -209,7 +216,7 @@
                   <td class="value-number" id="stream-quality-value"></td>
             </tr>
             <tr>
-                  <td>JPEG max fps:
+                  <td>Max fps:
                   </td>
                   <td class="value-slider">
                     <input type="range" id="stream-desired-fps-slider">
@@ -743,6 +750,7 @@
             <button class="row50" id="msd-connect-button">Connect drive to Server</button>
             <button class="row25" id="msd-disconnect-button">Disconnect</button>
             <button class="row25" id="msd-reset-button">Reset</button>
+            <button class="hidden" id="msd-connect-host-button">Connect Storage to Host</button>
           </div>
         </div>
       </li>
@@ -2294,14 +2302,22 @@
       <div id="about">
         <table>
           <tr>
-            <td class="logo"><a href="https://pikvm.org" target="_blank"><img class="svg-gray" src="../share/svg/logo.svg" alt="PiKVM" height="40"></a></td>
+            <td class="logo" style="display: flex; align-items: middle; width: 170px;">
+              <a href="https://pikvm.org" target="_blank">
+                <img class="svg-gray" src="../share/svg/logo.svg" alt="PiKVM" height="40" style="margin-right: 10px; vertical-align: middle;">
+              </a>
+              <a href="https://sipeed.com" target="_blank">
+                <img src="../share/png/sipeed_logo.png" alt="Sipeed" height="40" style="vertical-align: middle;">
+              </a>
+            </td>
             <td>
               <table>
                 <tr>
                   <td class="title" colspan="2">The Open Source KVM over IP</td>
                 </tr>
-                <tr>
-                  <td class="copyright" colspan="2">Copyright &copy; 2018-2024 <a target="_blank" href="mailto:mdevaev@gmail.com">Maxim Devaev</a></td>
+                <tr style="white-space: nowrap;">
+                  <td class="copyright" style="padding-right: 20px;">Copyright &copy; 2018-2024 <a target="_blank" href="mailto:mdevaev@gmail.com">Maxim Devaev</a></td>
+                  <td class="copyright">Copyright &copy; 2025 <a target="_blank" href="mailto:support@sipeed.com">Sipeed</a></td>
                 </tr>
               </table>
             </td>
@@ -3012,7 +3028,7 @@
     </ul>
     <ul class="footer">
       <li class="left"><span id="kvmd-meta-server-host" title="KVM/Server name (see System/About)"></span>&nbsp; | &nbsp;<span id="kvmd-info-platform" title="PiKVM Platform"></span>&nbsp; | &nbsp;<span id="kvmd-version-kvmd" title="KVMD version"></span>&nbsp; | &nbsp;<span id="kvmd-version-streamer" title="Streamer version"></span></li>
-      <li class="right"><a target="_blank" href="https://pikvm.org">PiKVM Project</a>&nbsp; | &nbsp;<a target="_blank" href="https://docs.pikvm.org">Documentation</a>&nbsp; | &nbsp;<a target="_blank" href="https://pikvm.org/support">Support</a></li>
+      <li class="right"><a target="_blank" href="https://pikvm.org">PiKVM Project</a>&nbsp; | &nbsp;<a target="_blank" href="https://docs.pikvm.org">PiKVM Documentation</a>&nbsp; | &nbsp;<a target="_blank" href="https://pikvm.org/support">PiKVM Support</a>&nbsp; | &nbsp;<a target="_blank" href="https://wiki.sipeed.com/nanokvmpro">Sipeed Documentation</a>&nbsp; | &nbsp;<a target="_blank" href="mailto:support@sipeed.com">Sipeed Support</a></li>
     </ul>
   </body>
 </html>

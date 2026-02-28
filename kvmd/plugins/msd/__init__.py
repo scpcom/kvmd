@@ -157,6 +157,9 @@ class BaseMsd(BasePlugin):
     async def set_connected(self, connected: bool) -> None:
         raise NotImplementedError()
 
+    async def set_host_connected(self, connected: bool) -> None:
+        raise NotImplementedError()
+
     @contextlib.asynccontextmanager
     async def read_image(self, name: str) -> AsyncGenerator[BaseMsdReader, None]:
         _ = name
@@ -282,8 +285,13 @@ class MsdFileWriter(BaseMsdWriter):  # pylint: disable=too-many-instance-attribu
         assert self.__file is None
         get_logger(1).info("Writing %r image (%d bytes) to MSD ...", self.__name, self.__file_size)
         await aiofiles.os.makedirs(os.path.dirname(self.__path), exist_ok=True)
+
+        stat = await aiofiles.os.statvfs(os.path.dirname(self.__path))
+        available_space = stat.f_bavail * stat.f_frsize
+        if available_space < self.__file_size:
+            raise MsdOperationError(f"Insufficient disk space: need {self.__file_size} bytes, available {available_space} bytes")
+
         self.__file = await aiofiles.open(self.__path, mode="w+b", buffering=0)  # type: ignore
-        await aiotools.run_async(os.ftruncate, self.__file.fileno(), self.__file_size)  # type: ignore
         return self
 
     async def finish(self) -> bool:

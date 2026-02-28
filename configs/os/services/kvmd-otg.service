@@ -4,6 +4,7 @@ After=systemd-modules-load.service
 Before=kvmd.service
 
 [Service]
+User=root
 Type=oneshot
 ExecStart=/usr/bin/kvmd-otg start
 ExecStop=/usr/bin/kvmd-otg stop

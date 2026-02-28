@@ -81,7 +81,7 @@ from .api.streamer import StreamerApi
 from .api.switch import SwitchApi
 from .api.export import ExportApi
 from .api.redfish import RedfishApi
-
+from .api.nanokvm import NanokvmApi
 
 # =====
 class StreamerQualityNotSupported(OperationError):
@@ -185,6 +185,7 @@ class KvmdServer(HttpServer):  # pylint: disable=too-many-arguments,too-many-ins
             SwitchApi(switch),
             ExportApi(info_manager, atx, user_gpio),
             RedfishApi(info_manager, atx),
+            NanokvmApi(),
         ]
         self.__subsystems = [
             _Subsystem.make(auth_manager, "Auth manager"),

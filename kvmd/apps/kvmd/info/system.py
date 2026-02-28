@@ -59,7 +59,7 @@ class SystemInfoSubmanager(BaseInfoSubmanager):
             streamer_info,
         ) = await asyncio.gather(
             self.__read_dt_file("model", upper=False),
-            self.__read_dt_file("serial-number", upper=True),
+            self.__read_serial_number(upper=False),
             self.__read_platform_file(),
             self.__get_streamer_info(),
         )
@@ -88,6 +88,23 @@ class SystemInfoSubmanager(BaseInfoSubmanager):
             yield (await self.get_state())
 
     # =====
+
+    async def __read_serial_number(self, upper: bool) -> str:
+        if "serial-number" not in self.__dt_cache:
+            try:
+                path = f"{env.PROCFS_PREFIX}/proc/lt6911_info/version"
+                content = (await aiotools.read_file(path)).strip()
+                parts = content.split()
+                if parts:
+                    value = parts[-1]
+                    self.__dt_cache["serial-number"] = (value.upper() if upper else value)
+                else:
+                    get_logger(0).warning("Empty content in %s", path)
+                    self.__dt_cache["serial-number"] = "unknown"
+            except Exception as ex:
+                get_logger(0).warning("Can't read serial number from %s: %s", path, ex)
+                self.__dt_cache["serial-number"] = "unknown"
+        return self.__dt_cache["serial-number"]
 
     async def __read_dt_file(self, name: str, upper: bool) -> (str | None):
         if name not in self.__dt_cache:

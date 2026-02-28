@@ -5,6 +5,7 @@ Wants=network-pre.target
 After=network-pre.target
 
 [Service]
+User=root
 Type=oneshot
 ExecStart=/usr/bin/kvmd-otgnet start
 ExecStop=/usr/bin/kvmd-otgnet stop
