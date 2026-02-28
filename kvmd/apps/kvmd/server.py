@@ -80,8 +80,11 @@ from .api.msd import MsdApi
 from .api.streamer import StreamerApi
 from .api.switch import SwitchApi
 from .api.export import ExportApi
-from .api.redfish import RedfishApi
+from .api.redfish.root import RedfishRootApi
+from .api.redfish.atx import RedfishAtxApi
+from .api.redfish.msd import RedfishMsdApi
 from .api.nanokvm import NanokvmApi
+
 
 # =====
 class StreamerQualityNotSupported(OperationError):
@@ -183,8 +186,10 @@ class KvmdServer(HttpServer):  # pylint: disable=too-many-arguments,too-many-ins
             MsdApi(msd),
             StreamerApi(streamer, ocr),
             SwitchApi(switch),
-            ExportApi(info_manager, atx, user_gpio),
-            RedfishApi(info_manager, atx),
+            ExportApi(im, atx, ugpio),
+            RedfishRootApi(),
+            RedfishAtxApi(im, atx, switch),
+            RedfishMsdApi(msd),
             NanokvmApi(),
         ]
         self.__subsystems = [

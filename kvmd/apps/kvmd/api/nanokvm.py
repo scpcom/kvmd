@@ -10,17 +10,18 @@ from ....logging import get_logger
 from ....htserver import exposed_http
 from ....htserver import make_json_response
 
+
 # ======
 class NanokvmApi:
     def __init__(self) -> None:
-        # 为不同类型的操作创建独立的锁
-        self.__system_lock = aiotools.AioExclusiveRegion(RuntimeError("System operation already in progress"))
-        self.__ssh_lock = aiotools.AioExclusiveRegion(RuntimeError("SSH operation already in progress"))
-        self.__mdns_lock = aiotools.AioExclusiveRegion(RuntimeError("mDNS operation already in progress"))
-        self.__hdmi_lock = aiotools.AioExclusiveRegion(RuntimeError("HDMI operation already in progress"))
+
+        self.__system_lock = aiotools.AioExclusiveRegion(RuntimeError)
+        self.__ssh_lock = aiotools.AioExclusiveRegion(RuntimeError)
+        self.__mdns_lock = aiotools.AioExclusiveRegion(RuntimeError)
+        self.__hdmi_lock = aiotools.AioExclusiveRegion(RuntimeError)
 
     @exposed_http("GET", "/nanokvm/nanokvm_version")
-    async def __nanokvm_version_handler(self, req: Request) -> Response:
+    async def __nanokvm_version_handler(self, _req: Request) -> Response:
         try:
             version = await aiotools.read_file("/kvmapp/version")
             version = version.strip()
@@ -28,12 +29,12 @@ class NanokvmApi:
         except FileNotFoundError:
             get_logger(0).error("NanoKVM version file not found")
             return make_json_response({"version": "0.0.0"})
-        except Exception as e:
-            get_logger(0).error(f"Error reading NanoKVM version: {e}")
+        except Exception as err:
+            get_logger(0).error("Error reading NanoKVM version: %s", err)
             return make_json_response({"version": "0.0.0"})
 
     @exposed_http("GET", "/nanokvm/pikvm_version")
-    async def __pikvm_version_handler(self, req: Request) -> Response:
+    async def __pikvm_version_handler(self, _req: Request) -> Response:
         try:
             version = await aiotools.read_file("/etc/kvmd/version")
             version = version.strip()
@@ -41,12 +42,12 @@ class NanokvmApi:
         except FileNotFoundError:
             get_logger(0).error("PiKVM version file not found")
             return make_json_response({"version": "0.0.0"})
-        except Exception as e:
-            get_logger(0).error(f"Error reading PiKVM version: {e}")
+        except Exception as err:
+            get_logger(0).error("Error reading PiKVM version: %s", err)
             return make_json_response({"version": "0.0.0"})
 
     @exposed_http("POST", "/nanokvm/switch_to_nanokvm")
-    async def __switch_to_nanokvm_handler(self, req: Request) -> Response:
+    async def __switch_to_nanokvm_handler(self, _req: Request) -> Response:
         try:
             with self.__system_lock:
                 proc = await aioproc.log_process(
@@ -58,13 +59,13 @@ class NanokvmApi:
                     return make_json_response({"error": f"Process failed with code {proc.returncode}"}, status=500)
         except self.__system_lock.get_exc_type():
             return make_json_response({"error": "Another system operation is already in progress"}, status=409)
-        except Exception as e:
-            get_logger(0).error(f"Failed to switch to NanoKVM: {e}")
-            return make_json_response({"error": str(e)}, status=500)
+        except Exception as err:
+            get_logger(0).error("Failed to switch to NanoKVM: %s", err)
+            return make_json_response({"error": str(err)}, status=500)
         return make_json_response()
 
     @exposed_http("POST", "/nanokvm/ssh_status")
-    async def __ssh_status_handler(self, req: Request) -> Response:
+    async def __ssh_status_handler(self, _req: Request) -> Response:
         try:
             (proc_service, output_service) = await aioproc.read_process(
                 ["systemctl", "is-active", "ssh.service"]
@@ -76,9 +77,9 @@ class NanokvmApi:
             socket_active = proc_socket.returncode == 0 and output_socket.strip() == "active"
             is_active = service_active or socket_active
             return make_json_response({"active": is_active})
-        except Exception as e:
-            get_logger(0).error(f"Failed to get SSH service status: {e}")
-            return make_json_response({"error": str(e)}, status=500)
+        except Exception as err:
+            get_logger(0).error("Failed to get SSH service status: %s", err)
+            return make_json_response({"error": str(err)}, status=500)
 
     @exposed_http("POST", "/nanokvm/ssh_switch")
     async def __ssh_switch_handler(self, req: Request) -> Response:
@@ -121,21 +122,21 @@ class NanokvmApi:
                 return make_json_response()
         except self.__ssh_lock.get_exc_type():
             return make_json_response({"error": "Another SSH operation is already in progress"}, status=409)
-        except Exception as e:
-            get_logger(0).error(f"Error in SSH switch: {e}")
-            return make_json_response({"error": str(e)}, status=500)
+        except Exception as err:
+            get_logger(0).error("Error in SSH switch: %s", err)
+            return make_json_response({"error": str(err)}, status=500)
 
     @exposed_http("POST", "/nanokvm/mdns_status")
-    async def __mdns_status_handler(self, req: Request) -> Response:
+    async def __mdns_status_handler(self, _req: Request) -> Response:
         try:
             (proc, output) = await aioproc.read_process(
                 ["systemctl", "is-active", "avahi-daemon.service"]
             )
             is_active = proc.returncode == 0 and output.strip() == "active"
             return make_json_response({"active": is_active})
-        except Exception as e:
-            get_logger(0).error(f"Failed to get mDNS service status: {e}")
-            return make_json_response({"error": str(e)}, status=500)
+        except Exception as err:
+            get_logger(0).error("Failed to get mDNS service status: %s", err)
+            return make_json_response({"error": str(err)}, status=500)
 
     @exposed_http("POST", "/nanokvm/mdns_switch")
     async def __mdns_switch_handler(self, req: Request) -> Response:
@@ -162,20 +163,20 @@ class NanokvmApi:
                 return make_json_response()
         except self.__mdns_lock.get_exc_type():
             return make_json_response({"error": "Another mDNS operation is already in progress"}, status=409)
-        except Exception as e:
-            get_logger(0).error(f"Error in mDNS switch: {e}")
-            return make_json_response({"error": str(e)}, status=500)
+        except Exception as err:
+            get_logger(0).error("Error in mDNS switch: %s", err)
+            return make_json_response({"error": str(err)}, status=500)
 
     @exposed_http("POST", "/nanokvm/loop_out_status")
-    async def __loop_out_status_handler(self, req: Request) -> Response:
+    async def __loop_out_status_handler(self, _req: Request) -> Response:
         try:
             status = await aiotools.read_file("/proc/lt6911_info/loopout_power")
             status = status.strip()
             is_active = status.lower() == "on"
             return make_json_response({"active": is_active})
-        except Exception as e:
-            get_logger(0).error(f"Failed to get loop out status: {e}")
-            return make_json_response({"error": str(e)}, status=500)
+        except Exception as err:
+            get_logger(0).error("Failed to get loop out status: %s", err)
+            return make_json_response({"error": str(err)}, status=500)
 
     @exposed_http("POST", "/nanokvm/loop_out_switch")
     async def __loop_out_switch_handler(self, req: Request) -> Response:
@@ -195,12 +196,12 @@ class NanokvmApi:
                 return make_json_response()
         except self.__hdmi_lock.get_exc_type():
             return make_json_response({"error": "Another HDMI operation is already in progress"}, status=409)
-        except Exception as e:
-            get_logger(0).error(f"Error in loop out switch: {e}")
-            return make_json_response({"error": str(e)}, status=500)
+        except Exception as err:
+            get_logger(0).error("Error in loop out switch: %s", err)
+            return make_json_response({"error": str(err)}, status=500)
 
     @exposed_http("POST", "/nanokvm/reset_hdmi")
-    async def __reset_hdmi_handler(self, req: Request) -> Response:
+    async def __reset_hdmi_handler(self, _req: Request) -> Response:
         try:
             with self.__hdmi_lock:
                 await aiotools.write_file("/proc/lt6911_info/power", "0\n")
@@ -208,7 +209,7 @@ class NanokvmApi:
                 await aiotools.write_file("/proc/lt6911_info/power", "1\n")
         except self.__hdmi_lock.get_exc_type():
             return make_json_response({"error": "Another HDMI operation is already in progress"}, status=409)
-        except Exception as e:
-            get_logger(0).error(f"Failed to reset hdmi: {e}")
-            return make_json_response({"error": str(e)}, status=500)
+        except Exception as err:
+            get_logger(0).error("Failed to reset hdmi: %s", err)
+            return make_json_response({"error": str(err)}, status=500)
         return make_json_response()

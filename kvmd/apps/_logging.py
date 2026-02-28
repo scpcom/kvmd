@@ -46,7 +46,7 @@ def init_logging(cli: bool) -> None:
             },
         },
         "root": {
-            "level": "INFO",
+            "level": "WARNING",
             "handlers": ["console"],
         },
     })

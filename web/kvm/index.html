@@ -51,6 +51,8 @@
     <link rel="stylesheet" href="../share/css/kvm/keyboard.css">
     <link rel="stylesheet" href="../share/css/kvm/about.css">
     <link rel="stylesheet" href="../share/css/user.css">
+    <link rel="preload" href="../share/svg/stream-mouse-cursor.svg" as="image">
+    <link rel="preload" href="../share/pic/blank-stream.webp" as="image">
     <script type="module">import {setRootPrefix} from "../share/js/vars.js";
       setRootPrefix("../");
       import {main} from "../share/js/kvm/main.js";
@@ -60,14 +62,8 @@
   <body class="body-no-select">
     <button class="hidden" id="navbar-show-button" data-wm-navbar-show data-wm-on-full-tab></button>
     <ul id="navbar">
-      <li class="left">
-        <a id="logo" href="../" style="display: flex; align-items: center;">
-            &larr;&nbsp;&nbsp;
-            <img class="svg-gray" src="../share/svg/logo.svg" alt="&amp;pi;-kvm" style="vertical-align: middle">
-            &nbsp;
-            <img src="../share/png/sipeed_logo.png" alt="sipeed" height="150" style="vertical-align: middle">
-        </a>
-      </li>
+      <li class="left"><a class="menu-item menu-action" href="../">
+          <div>&larr;</div><img class="svg-gray" src="../share/svg/logo.svg" alt="&amp;pi;-kvm" style="height: 25px;"><img src="../share/pic/sipeed_logo.webp" alt="sipeed" style="height: 25px;"></a></li>
       <div class="hidden" id="hw-health-dropdown">
         <li class="left">
           <div class="menu-item menu-button" href="#"><img class="hidden" id="hw-health-undervoltage-led" src="../share/svg/led-undervoltage.svg"><img class="hidden" id="hw-health-overheating-led" src="../share/svg/led-overheating.svg">
@@ -799,13 +795,6 @@
                 </td>
               </tr>
             </table>
-            <hr>
-          </div>
-          <div class="buttons buttons-row">
-            <button class="row50" id="msd-connect-button">Connect drive to Server</button>
-            <button class="row25" id="msd-disconnect-button">Disconnect</button>
-            <button class="row25" id="msd-reset-button">Reset</button>
-            <button class="hidden" id="msd-connect-host-button">Connect Storage to Host</button>
           </div>
         </div>
       </li>
@@ -1093,7 +1082,7 @@
         </div>
       </div>
       <div class="stream-box-offline" id="stream-box">
-        <div id="stream-keyboard-magic"></div><img id="stream-image" src="../share/png/blank-stream.png">
+        <div id="stream-keyboard-magic"></div><img id="stream-image" src="../share/pic/blank-stream.webp">
         <video class="hidden" id="stream-video" disablePictureInPicture="true" autoplay playsinline muted></video>
         <canvas class="hidden" id="stream-canvas"></canvas>
         <div id="stream-fullscreen-active"></div>
@@ -2380,7 +2369,7 @@
                 <img class="svg-gray" src="../share/svg/logo.svg" alt="PiKVM" height="40" style="margin-right: 10px; vertical-align: middle;">
               </a>
               <a href="https://sipeed.com" target="_blank">
-                <img src="../share/png/sipeed_logo.png" alt="Sipeed" height="40" style="vertical-align: middle;">
+                <img src="../share/pic/sipeed_logo.webp" alt="Sipeed" height="40" style="vertical-align: middle;">
               </a>
             </td>
             <td>
@@ -3099,7 +3088,7 @@
       </li>
     </ul>
     <ul class="footer">
-      <li class="left"><span id="kvmd-meta-server-host" title="KVM/Server name (see System/About)"></span>&nbsp; | &nbsp;<span id="kvmd-info-platform" title="PiKVM Platform"></span>&nbsp; | &nbsp;<span id="kvmd-version-kvmd" title="KVMD version"></span>&nbsp; | &nbsp;<span id="kvmd-version-streamer" title="Streamer version"></span></li>
+      <li class="left"><span id="kvmd-node-host" title="PiKVM Hostname"></span>&nbsp; | &nbsp;<span id="kvmd-info-platform" title="PiKVM Platform"></span>&nbsp; | &nbsp;<span id="kvmd-version-kvmd" title="KVMD version"></span>&nbsp; | &nbsp;<span id="kvmd-version-streamer" title="Streamer version"></span></li>
       <li class="right"><a target="_blank" href="https://pikvm.org">PiKVM Project</a>&nbsp; | &nbsp;<a target="_blank" href="https://docs.pikvm.org">PiKVM Documentation</a>&nbsp; | &nbsp;<a target="_blank" href="https://pikvm.org/support">PiKVM Support</a>&nbsp; | &nbsp;<a target="_blank" href="https://wiki.sipeed.com/nanokvmpro">Sipeed Documentation</a>&nbsp; | &nbsp;<a target="_blank" href="mailto:support@sipeed.com">Sipeed Support</a></li>
     </ul>
   </body>

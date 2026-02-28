@@ -49,13 +49,11 @@ def _mkdir(path: str) -> None:
     get_logger().info("MKDIR --- %s", path)
     os.mkdir(path)
 
-def _chown(path: str, user: str, optional: bool=False) -> None:
-    logger = get_logger()
-    if optional and not os.access(path, os.F_OK):
-        logger.info("CHOWN --- %s - [SKIPPED] %s", user, path)
-        return
-    logger.info("CHOWN --- %s - %s", user, path)
+
+def _chown(path: str, user: str) -> None:
+    get_logger().info("CHOWN --- %s - %s", user, path)
     shutil.chown(path, user)
+
 
 def _symlink(src: str, dest: str) -> None:
     get_logger().info("SYMLINK - %s --> %s", dest, src)
@@ -208,30 +206,18 @@ class _GadgetConfig:
         eps = 2
         func = f"mass_storage.usb{self.__msd_instance}"
         func_path = self.__create_function(func)
-        if os.path.exists("/boot/mass_storage.disk0"):
-            _write(join(func_path, "stall"), int(stall))
-            _write(join(func_path, "lun.0/cdrom"), int(not cdrom))
-            _write(join(func_path, "lun.0/ro"), int(rw))
-            _write(join(func_path, "lun.0/removable"), int(removable))
-            _write(join(func_path, "lun.0/nofua"), int(not fua))
-            _write(join(func_path, "lun.0/inquiry_string_cdrom"), inquiry_string_cdrom)
-            _write(join(func_path, "lun.0/inquiry_string"), inquiry_string_flash)
-            with open("/boot/datafs.txt", "r") as f:
-                    device_path = f.read().strip()
-            _write(join(func_path, "lun.0/file"), device_path)
-        else:
-            _write(join(func_path, "stall"), int(stall))
-            _write(join(func_path, "lun.0/cdrom"), int(cdrom))
-            _write(join(func_path, "lun.0/ro"), int(not rw))
-            _write(join(func_path, "lun.0/removable"), int(removable))
-            _write(join(func_path, "lun.0/nofua"), int(not fua))
-            _write(join(func_path, "lun.0/inquiry_string_cdrom"), inquiry_string_cdrom)
-            _write(join(func_path, "lun.0/inquiry_string"), inquiry_string_flash)
+        _write(join(func_path, "stall"), int(stall))
+        _write(join(func_path, "lun.0/cdrom"), int(cdrom))
+        _write(join(func_path, "lun.0/ro"), int(not rw))
+        _write(join(func_path, "lun.0/removable"), int(removable))
+        _write(join(func_path, "lun.0/nofua"), int(not fua))
+        _write(join(func_path, "lun.0/inquiry_string_cdrom"), inquiry_string_cdrom)
+        _write(join(func_path, "lun.0/inquiry_string"), inquiry_string_flash)
         if user != "root":
             _chown(join(func_path, "lun.0/cdrom"), user)
             _chown(join(func_path, "lun.0/ro"), user)
             _chown(join(func_path, "lun.0/file"), user)
-            _chown(join(func_path, "lun.0/forced_eject"), user, optional=True)
+            _chown(join(func_path, "lun.0/forced_eject"), user)
         if start:
             self.__start_function(func, eps)
         desc = ("Mass Storage Drive" if self.__msd_instance == 0 else f"Extra Drive #{self.__msd_instance}")
@@ -314,13 +300,21 @@ def _cmd_start(config: Section) -> None:  # pylint: disable=too-many-statements,
 
     if config.kvmd.hid.type == "otg":
         logger.info("===== HID-Keyboard =====")
-        gc.add_keyboard(cod.hid.keyboard.start, config.otg.remote_wakeup)
+        gc.add_keyboard(["hid", "keyboard"], cod.hid.keyboard.start, config.otg.remote_wakeup)
         ckhm = config.kvmd.hid.mouse
         if config.kvmd.hid.mouse_alt.device:
             logger.info("===== HID-Mouse-Alt =====")
-            gc.add_mouse(cod.hid.mouse_alt.start, config.otg.remote_wakeup, (not ckhm.absolute), ckhm.horizontal_wheel)
+            gc.add_mouse(["hid", "mouse_alt"], cod.hid.mouse_alt.start,
+                         config.otg.remote_wakeup, (not ckhm.absolute), ckhm.horizontal_wheel)
         logger.info("===== HID-Mouse =====")
-        gc.add_mouse(cod.hid.mouse.start, config.otg.remote_wakeup, ckhm.absolute, ckhm.horizontal_wheel)
+        gc.add_mouse(["hid", "mouse"], cod.hid.mouse.start,
+                     config.otg.remote_wakeup, ckhm.absolute, ckhm.horizontal_wheel)
+
+    def make_inquiry_string(isc: Section) -> str:
+        kwargs = isc._unpack()
+        if kwargs["vendor"] is None:
+            kwargs["vendor"] = config.otg.manufacturer
+        return usb.make_inquiry_string(**kwargs)
 
     if config.kvmd.msd.type == "otg":
         logger.info("===== MSD =====")
@@ -386,7 +380,7 @@ def _cmd_stop(config: Section) -> None:
     for func in os.listdir(profile_path):
         if re.search(r"\.usb\d+$", func):
             _unlink(join(profile_path, func))
-    # _rmdir(join(profile_path, "strings/0x409"))
+    _rmdir(join(profile_path, "strings/0x409"))
     _rmdir(profile_path)
 
     funcs_path = join(gadget_path, "functions")

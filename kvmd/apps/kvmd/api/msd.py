@@ -84,11 +84,6 @@ class MsdApi:
         await self.__msd.set_connected(valid_bool(req.query.get("connected")))
         return make_json_response()
 
-    @exposed_http("POST", "/msd/set_host_connected")
-    async def __set_host_connected_handler(self, req: Request) -> Response:
-        await self.__msd.set_host_connected(valid_bool(req.query.get("host_connected")))
-        return make_json_response()
-
     # =====
 
     @exposed_http("GET", "/msd/read")

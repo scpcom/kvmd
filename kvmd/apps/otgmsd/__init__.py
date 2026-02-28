@@ -22,6 +22,7 @@
 
 import errno
 import argparse
+import os
 
 from ...validators.basic import valid_bool
 from ...validators.basic import valid_int_f0
@@ -35,6 +36,7 @@ from .. import init
 # =====
 def _has_param(gadget: str, instance: int, param: str) -> bool:
     return os.access(_get_param_path(gadget, instance, param), os.F_OK)
+
 
 def _get_param_path(gadget: str, instance: int, param: str) -> str:
     return usb.get_gadget_path(gadget, usb.G_FUNCTIONS, f"mass_storage.usb{instance}/lun.0", param)
@@ -85,9 +87,9 @@ def main() -> None:
         raise SystemExit(f"Error: KVMD MSD not using 'otg'"
                          f" (now configured {ia.config.kvmd.msd.type!r})")
 
-    has_param = (lambda param: _has_param(config.otg.gadget, options.instance, param))
-    set_param = (lambda param, value: _set_param(config.otg.gadget, options.instance, param, value))
-    get_param = (lambda param: _get_param(config.otg.gadget, options.instance, param))
+    has_param = (lambda param: _has_param(ia.config.otg.gadget, options.instance, param))
+    set_param = (lambda param, value: _set_param(ia.config.otg.gadget, options.instance, param, value))
+    get_param = (lambda param: _get_param(ia.config.otg.gadget, options.instance, param))
 
     if options.eject:
         if has_param("forced_eject"):

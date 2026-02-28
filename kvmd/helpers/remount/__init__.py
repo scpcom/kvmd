@@ -28,6 +28,8 @@ import grp
 import shutil
 import subprocess
 
+from typing import Callable
+
 from os.path import join  # pylint: disable=ungrouped-imports
 from os.path import exists  # pylint: disable=ungrouped-imports
 
@@ -149,16 +151,20 @@ def _fix_pst(part: Partition) -> None:
         _chmod(part.root_path, 0o1775)
 
 
+def _find_msd_wrapper() -> Partition:
+    return find_msd("")
+
+
 # =====
 def main() -> None:
     if len(sys.argv) != 2 or sys.argv[1] not in ["ro", "rw"]:
         raise SystemExit(f"Usage: {sys.argv[0]} [ro|rw]")
 
-    finder = None
+    finder: (Callable[[], Partition] | None) = None
     fix = None
     app = os.path.basename(sys.argv[0])
     if app == "kvmd-helper-otgmsd-remount":
-        finder = find_msd
+        finder = _find_msd_wrapper
         fix = _fix_msd
     elif app == "kvmd-helper-pst-remount":
         finder = find_pst

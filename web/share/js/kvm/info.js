@@ -226,7 +226,7 @@ export function Info() {
 		$("about-version").innerHTML = `
 			Base: ${__commented(tools.escape(p.base))}
 			<hr>
-			Platform: ${__commented(tools.escape("NanoKVM Pro"))}
+			Platform: ${__commented(tools.escape("NanoKVM-Pro"))}
 			<hr>
 			PiKVM version: ${__commented(tools.escape("v" + __pikvm_version))}
 			<hr>
@@ -242,7 +242,7 @@ export function Info() {
 			${tools.escape(state.kernel.system)} kernel:
 			${__formatUname(state.kernel)}
 		`;
-		$("kvmd-info-platform").innerText = p.model;
+		$("kvmd-info-platform").innerText = "NanoKVM-Pro";
 		$("kvmd-version-kvmd").innerText = state.kvmd.version;
 		$("kvmd-version-streamer").innerText = s.version;
 	};

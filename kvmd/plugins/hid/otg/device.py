@@ -145,7 +145,7 @@ class BaseDeviceProcess:  # pylint: disable=too-many-instance-attributes
     async def _stop(self) -> None:
         if self.__proc.is_alive():
             self.__stop_event.set()
-            await self.__proc.async_join()
+            await self.__proc.async_join(timeout=5.0)
 
     def _queue_event(self, event: BaseEvent) -> None:
         self.__events_q.put_nowait(event)

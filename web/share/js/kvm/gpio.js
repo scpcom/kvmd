@@ -331,7 +331,7 @@ export function Gpio(__recorder) {
 	};
 
 	var __clickResetHDMIButton = function(reset_hdmi) {
-		wm.confirm(`Are you sure you want to reset HDMI?`).then(function(ok) {
+		wm.confirm("Are you sure you want to reset HDMI?").then(function(ok) {
 			if (ok) {
 				tools.httpPost("api/nanokvm/reset_hdmi", {"reset_hdmi": reset_hdmi}, function(http) {
 					if (http.status !== 200) {
@@ -343,7 +343,7 @@ export function Gpio(__recorder) {
 	};
 
 	var __clickSwitchToNanoKvmButton = function(switch_to_nanokvm) {
-		wm.confirm(`Are you sure you want to switch to NanoKVM? <br> Warning! This will reboot the system.`).then(function(ok) {
+		wm.confirm("Are you sure you want to switch to NanoKVM? <br> Warning! This will reboot the system.").then(function(ok) {
 			if (ok) {
 				tools.httpPost("api/nanokvm/switch_to_nanokvm", {"switch_to_nanokvm": switch_to_nanokvm}, function(http) {
 					if (http.status !== 200) {

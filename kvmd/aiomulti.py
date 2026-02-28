@@ -106,27 +106,11 @@ class AioMpProcess:
 
         prev = self.__proc.is_alive()
 
-        loop = asyncio.get_running_loop()
-        fut = asyncio.Future()  # type: ignore
-        try:
-            fd = os.pidfd_open(self.__proc.pid, os.PIDFD_NONBLOCK)
-        except ProcessLookupError:
-            pass
-        else:
-            try:
-                loop.add_reader(fd, fut.set_result, None)
-                fut.add_done_callback(lambda _: loop.remove_reader(fd))
-                if timeout > 0:
-                    await asyncio.wait_for(fut, timeout)
-                else:
-                    await fut
-            except TimeoutError:
-                pass
-            finally:
-                try:
-                    loop.remove_reader(fd)
-                finally:
-                    os.close(fd)
+        if timeout > 0:
+            loop = asyncio.get_running_loop()
+            end_time = loop.time() + timeout
+            while self.__proc.is_alive() and loop.time() < end_time:
+                await asyncio.sleep(0.01)
 
         # Crank the internal MP machinery and return a status code.
         # It should be non-blocking.

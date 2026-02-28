@@ -24,7 +24,6 @@ import asyncio
 import contextlib
 import dataclasses
 import copy
-import subprocess
 
 from typing import AsyncGenerator
 
@@ -131,7 +130,6 @@ class Plugin(BaseMsd):  # pylint: disable=too-many-instance-attributes
         self.__read_chunk_size = read_chunk_size
         self.__write_chunk_size = write_chunk_size
         self.__sync_chunk_size = sync_chunk_size
-        self.__msd_path = msd_path
 
         self.__initial_image: str = initial["image"]
         self.__initial_cdrom: bool = initial["cdrom"]
@@ -165,7 +163,7 @@ class Plugin(BaseMsd):  # pylint: disable=too-many-instance-attributes
                 "cdrom": Option(False, type=valid_bool),
             },
 
-            "msd_path": Option("/var/lib/kvmd/msd",    type=valid_abs_path),
+            "msd_path": Option("/var/lib/kvmd/msd", type=valid_abs_path),
         }
 
     # =====
@@ -298,34 +296,6 @@ class Plugin(BaseMsd):  # pylint: disable=too-many-instance-attributes
                 self.__STATE_check_connected()
                 self.__drive.set_image_path("")
                 await self.__storage.remount_rw(False, fatal=False)
-
-                try:
-                    subprocess.run(["sudo", "rm", "-f", "/boot/mass_storage.disk0"], check=True)
-                except subprocess.CalledProcessError as e:
-                    get_logger(0).info(f"Failed to remove /boot/mass_storage.disk0: {e}")
-
-            self.__state.vd.connected = connected
-    
-    @aiotools.atomic_fg
-    async def set_host_connected(self, connected: bool) -> None:
-        async with self.__state.busy():
-            assert self.__state.vd
-
-            if connected:
-                self.__STATE_check_disconnected()
-                get_logger(0).info("Connecting host ...")
-                try:
-                    subprocess.run(["sudo", "touch", "/boot/mass_storage.disk0"], check=True)
-                except subprocess.CalledProcessError as e:
-                    get_logger(0).info(f"Failed to touch /boot/mass_storage.disk0: {e}")
-
-            else:
-                pass
-
-            try:
-                subprocess.run(["sudo", "systemctl", "restart", "kvmd-otg.service"], check=True)
-            except subprocess.CalledProcessError as e:
-                get_logger(0).info(f"Failed to restart kvmd-otg.service: {e}")
 
             self.__state.vd.connected = connected
 

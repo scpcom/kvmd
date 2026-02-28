@@ -55,18 +55,18 @@ class StreamerApi:
     async def __local_state_handler(self, req: Request) -> Response:
         remote_addr = req.remote
 
-        x_forwarded_for = req.headers.get('X-Forwarded-For', '')
-        x_real_ip = req.headers.get('X-Real-IP', '')
+        x_forwarded_for = req.headers.get("X-Forwarded-For", "")
+        x_real_ip = req.headers.get("X-Real-IP", "")
 
         remote_str = str(remote_addr) if remote_addr else ""
-        real_ip = x_real_ip or (x_forwarded_for.split(',')[0].strip() if x_forwarded_for else remote_str)
+        real_ip = x_real_ip or (x_forwarded_for.split(",")[0].strip() if x_forwarded_for else remote_str)
 
         is_local = (
-            real_ip == "127.0.0.1" or
-            real_ip == "::1" or
-            real_ip.startswith("127.") or
-            real_ip == "localhost" or
-            real_ip == ""
+            real_ip == "127.0.0.1"
+            or real_ip == "::1"
+            or real_ip.startswith("127.")
+            or real_ip == "localhost"
+            or real_ip == ""
         )
 
         if not is_local:

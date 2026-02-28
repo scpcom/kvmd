@@ -67,8 +67,6 @@ export function Msd() {
 		tools.el.setOnClick($("msd-connect-button"), () => __clickConnectButton(true));
 		tools.el.setOnClick($("msd-disconnect-button"), () => __clickConnectButton(false));
 
-		tools.el.setOnClick($("msd-connect-host-button"), () => __clickConnectHostButton(true));
-
 		tools.el.setOnClick($("msd-reset-button"), __clickResetButton);
 	};
 
@@ -149,9 +147,11 @@ export function Msd() {
 		$("msd-rw-switch").checked = (o && d.rw);
 
 		tools.el.setEnabled($("msd-connect-button"), (o && d.image && !d.connected && !busy));
-		tools.el.setEnabled($("msd-disconnect-button"), (o && d.connected && d.image && !busy));
-
-		tools.el.setEnabled($("msd-connect-host-button"), (o && !d.image && !d.connected && !busy));
+		tools.el.setEnabled($("msd-disconnect-button"), (o && d.connected && !busy));
+		if (o) {
+			tools.hidden.setVisible($("msd-connect-button"), !d.connected);
+			tools.hidden.setVisible($("msd-disconnect-button"), d.connected);
+		}
 
 		tools.el.setEnabled($("msd-select-new-button"), (o && !d.connected && !__http && !busy));
 		tools.el.setEnabled($("msd-upload-new-button"),
@@ -389,17 +389,6 @@ export function Msd() {
 		});
 		__refreshControls();
 		tools.el.setEnabled($(`msd-${connected ? "connect" : "disconnect"}-button`), false);
-	};
-
-	var __clickConnectHostButton = function(host_connected) {
-		tools.httpPost("api/msd/set_host_connected", {"host_connected": host_connected}, function(http) {
-			if (http.status !== 200) {
-				wm.error("Can't switch Mass Storage Host", http.responseText);
-			}
-			__refreshControls();
-		});
-		__refreshControls();
-		tools.el.setEnabled($("msd-connect-host-button"), false);
 	};
 
 	var __clickResetButton = function() {

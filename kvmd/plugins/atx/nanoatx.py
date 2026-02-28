@@ -12,24 +12,24 @@ from . import AtxError
 from . import AtxIsBusyError
 from . import BaseAtx
 
+
 class GpioWatcher:
     def __init__(self, gpio_nums: list[int]):
         self.gpio_nums = gpio_nums
-        self.gpio_paths = {}
+        self.gpio_paths: dict[int, str] = {}
 
-    def setup(self):
+    def setup(self) -> None:
         for gpio in self.gpio_nums:
             base_path = f"/sys/class/gpio/gpio{gpio}"
             value_path = os.path.join(base_path, "value")
             direction_path = os.path.join(base_path, "direction")
-            edge_path = os.path.join(base_path, "edge")
 
             if not os.path.exists(base_path):
-                with open("/sys/class/gpio/export", "w") as f:
-                    f.write(str(gpio))
+                with open("/sys/class/gpio/export", "w") as file_handle:
+                    file_handle.write(str(gpio))
 
-            with open(direction_path, "w") as f:
-                f.write("in")
+            with open(direction_path, "w") as file_handle:
+                file_handle.write("in")
 
             self.gpio_paths[gpio] = value_path
 
@@ -37,19 +37,20 @@ class GpioWatcher:
         result = {}
         for gpio, path in self.gpio_paths.items():
             try:
-                with open(path, "r") as f:
-                    val = f.read().strip()
+                with open(path, "r") as file_handle:
+                    val = file_handle.read().strip()
                     result[gpio] = val == "1"
             except Exception:
                 result[gpio] = False
         return result
+
 
 class Plugin(BaseAtx):
     def __init__(self) -> None:
         self.__script_path = "/etc/kvmd/scripts/atx.sh"
         self.__notifier = aiotools.AioNotifier()
         self.__region = aiotools.AioExclusiveRegion(AtxIsBusyError, self.__notifier)
-        
+
         gpio_list = self._read_led_gpios()
         self.__watcher = GpioWatcher(gpio_list)
         self.__watcher.setup()
@@ -57,17 +58,17 @@ class Plugin(BaseAtx):
     def _read_led_gpios(self) -> list[int]:
         gpio_nums = []
         try:
-            with open(self.__script_path, "r") as f:
-                content = f.read()
+            with open(self.__script_path, "r") as file_handle:
+                content = file_handle.read()
             for var in ("PWRLED_GPIO", "HDDLED_GPIO"):
-                match = re.search(rf'{var}="([^"]+)"', content)
+                match = re.search(rf"{var}=\"([^\"]+)\"", content)
                 if match:
                     gpio_path = match.group(1)
-                    gpio_match = re.search(r'/gpio(\d+)\b', gpio_path)
+                    gpio_match = re.search(r"/gpio(\d+)\b", gpio_path)
                     if gpio_match:
                         gpio_nums.append(int(gpio_match.group(1)))
-        except Exception as e:
-            get_logger(0).error(f"Failed to read GPIOs from {self.__script_path}: {e}")
+        except Exception as err:
+            get_logger(0).error("Failed to read GPIOs from %s: %s", self.__script_path, err)
 
         return gpio_nums
 
@@ -113,8 +114,8 @@ class Plugin(BaseAtx):
                 },
             }
 
-        except Exception as e:
-            get_logger(0).error("Failed to get power state: %s", str(e))
+        except Exception as err:
+            get_logger(0).error("Failed to get power state: %s", str(err))
             return {
                 "enabled": False,
                 "busy": self.__region.is_busy(),
@@ -132,7 +133,7 @@ class Plugin(BaseAtx):
         self.__notifier.notify(1)
 
     async def poll_state(self) -> AsyncGenerator[dict, None]:
-        prev_gpio_state = {}
+        prev_gpio_state: dict[int, bool] = {}
         prev_full_state = {}
 
         current_state = await self.get_state()
@@ -150,7 +151,7 @@ class Plugin(BaseAtx):
 
             if gpio_state != prev_gpio_state or notified:
                 new_state = await self.get_state()
-                
+
                 if new_state != prev_full_state:
                     prev_gpio_state = copy.deepcopy(gpio_state)
                     prev_full_state = copy.deepcopy(new_state)
@@ -164,7 +165,7 @@ class Plugin(BaseAtx):
     @aiotools.atomic_fg
     async def __run_cmd(self, action: str, wait: bool) -> None:
         if wait:
-            async with self.__region:
+            with self.__region:
                 await self.__inner_run_cmd(action)
         else:
             await aiotools.run_region_task(
@@ -208,15 +209,15 @@ class Plugin(BaseAtx):
         cmd = f"bash {self.__script_path} {script_action}"
 
         try:
-            def run_command():
-                return subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=10)
+            def run_command() -> subprocess.CompletedProcess:
+                return subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=10, check=False)
 
             try:
-                result = await aiotools.run_async(run_command)
+                result = await aiotools.asyncio.to_thread(run_command)
 
                 if result.returncode != 0:
                     error = result.stderr.strip() if result.stderr else "Unknown error"
-                    get_logger(0).error(f"stdout: {result.stdout}")
+                    get_logger(0).error("stdout: %s", result.stdout)
                     raise AtxError(f"Failed to execute {cmd}: {error}")
 
                 get_logger(0).info("Executed ATX script action %r", action)
@@ -225,6 +226,6 @@ class Plugin(BaseAtx):
                 get_logger(0).error("Timeout while executing ATX script %r", action)
                 raise AtxError(f"Script timeout while executing {action}")
 
-        except Exception as e:
-            get_logger(0).error("Failed to execute ATX script %r: %s", action, str(e))
+        except Exception as err:
+            get_logger(0).error("Failed to execute ATX script %r: %s", action, str(err))
             raise
