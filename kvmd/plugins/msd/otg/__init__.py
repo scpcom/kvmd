@@ -23,7 +23,6 @@
 import asyncio
 import contextlib
 import dataclasses
-import functools
 import copy
 import subprocess
 
@@ -137,6 +136,8 @@ class Plugin(BaseMsd):  # pylint: disable=too-many-instance-attributes
         self.__initial_image: str = initial["image"]
         self.__initial_cdrom: bool = initial["cdrom"]
 
+        self.__gadget = gadget  # Only for sysprep()
+
         self.__drive = Drive(gadget, instance=0, lun=0)
         self.__storage = Storage(fstab.find_msd(msd_path).root_path, remount_cmd)
 
@@ -147,16 +148,12 @@ class Plugin(BaseMsd):  # pylint: disable=too-many-instance-attributes
         self.__state = _State(self.__notifier)
         self.__reset = False
 
-        logger = get_logger(0)
-        logger.info("Using OTG gadget %r as MSD", gadget)
-        aiotools.run_sync(self.__unsafe_reload_state())
-
     @classmethod
     def get_plugin_options(cls) -> dict:
         return {
-            "read_chunk_size":   Option(65536,   type=functools.partial(valid_number, min=1024)),
-            "write_chunk_size":  Option(65536,   type=functools.partial(valid_number, min=1024)),
-            "sync_chunk_size":   Option(4194304, type=functools.partial(valid_number, min=1024)),
+            "read_chunk_size":   Option(65536,   type=valid_number.mk(min=1024)),
+            "write_chunk_size":  Option(65536,   type=valid_number.mk(min=1024)),
+            "sync_chunk_size":   Option(4194304, type=valid_number.mk(min=1024)),
 
             "remount_cmd": Option([
                 "/usr/bin/sudo", "--non-interactive",
@@ -172,6 +169,10 @@ class Plugin(BaseMsd):  # pylint: disable=too-many-instance-attributes
         }
 
     # =====
+
+    async def sysprep(self) -> None:
+        get_logger(0).info("Using OTG gadget %r as MSD", self.__gadget)
+        await self.__unsafe_reload_state()
 
     async def get_state(self) -> dict:
         async with self.__state._lock:  # pylint: disable=protected-access
@@ -471,8 +472,10 @@ class Plugin(BaseMsd):  # pylint: disable=too-many-instance-attributes
 
     @aiotools.atomic_fg
     async def cleanup(self) -> None:
-        await self.__close_reader()
-        await self.__close_writer()
+        try:
+            await self.__close_reader()
+        finally:
+            await self.__close_writer()
 
     async def systask(self) -> None:
         logger = get_logger(0)

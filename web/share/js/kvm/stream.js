@@ -50,24 +50,24 @@ export function Streamer() {
 		tools.slider.setParams($("stream-quality-slider"), 5, 100, 5, 80, function(value) {
 			$("stream-quality-value").innerText = `${value}%`;
 		});
-		tools.slider.setOnUpDelayed($("stream-quality-slider"), 1000, (value) => __sendParam("quality", value));
+		$("stream-quality-slider").onchange = ((ev) => __sendParam("quality", ev.target.valueAsNumber));
 
 		tools.slider.setParams($("stream-h264-bitrate-slider"), 25, 20000, 25, 5000, function(value) {
 			$("stream-h264-bitrate-value").innerText = value;
 		});
-		tools.slider.setOnUpDelayed($("stream-h264-bitrate-slider"), 1000, (value) => __sendParam("h264_bitrate", value));
+		$("stream-h264-bitrate-slider").onchange = ((ev) => __sendParam("h264_bitrate", ev.target.valueAsNumber));
 
 		tools.slider.setParams($("stream-h264-gop-slider"), 0, 60, 1, 30, function(value) {
 			$("stream-h264-gop-value").innerText = value;
 		});
-		tools.slider.setOnUpDelayed($("stream-h264-gop-slider"), 1000, (value) => __sendParam("h264_gop", value));
+		$("stream-h264-gop-slider").onchange = ((ev) => __sendParam("h264_gop", ev.target.valueAsNumber));
 
 		tools.slider.setParams($("stream-desired-fps-slider"), 0, 120, 1, 0, function(value) {
 			$("stream-desired-fps-value").innerText = (value === 0 ? "Unlimited" : value);
 		});
-		tools.slider.setOnUpDelayed($("stream-desired-fps-slider"), 1000, (value) => __sendParam("desired_fps", value));
+		$("stream-desired-fps-slider").onchange = ((ev) => __sendParam("desired_fps", ev.target.valueAsNumber));
 
-		$("stream-resolution-selector").onchange = (() => __sendParam("resolution", $("stream-resolution-selector").value));
+		$("stream-resolution-selector").onchange = ((ev) => __sendParam("resolution", ev.target.value));
 
 		tools.radio.setOnClick("stream-mode-radio", __clickModeRadio, false);
 
@@ -95,11 +95,20 @@ export function Streamer() {
 				}
 			}
 			tools.el.setEnabled($("stream-mic-switch"), !!value);
+			tools.el.setEnabled($("stream-cam-switch"), !!value);
 		});
 
 		tools.storage.bindSimpleSwitch($("stream-mic-switch"), "stream.mic", false, function(allow_mic) {
 			if (__streamer.getMode() === "janus") {
 				if (__streamer.isMicAllowed() !== allow_mic) {
+					__resetStream();
+				}
+			}
+		});
+
+		tools.storage.bindSimpleSwitch($("stream-cam-switch"), "stream.cam", false, function(allow_cam) {
+			if (__streamer.getMode() === "janus") {
+				if (__streamer.isCamAllowed() !== allow_cam) {
 					__resetStream();
 				}
 			}
@@ -121,7 +130,7 @@ export function Streamer() {
 
 	var __isStreamRequired = function() {
 		return (
-			wm.isWindowVisible($("stream-window"))
+			tools.hidden.isVisible($("stream-window"))
 			&& (
 				!$("stream-suspend-switch").checked
 				|| (document.visibilityState === "visible")
@@ -139,10 +148,10 @@ export function Streamer() {
 		wm.setAspectRatio($("stream-window"), geo.width, geo.height);
 	};
 
-	self.ensureDeps = function(callback) {
+	self.ensureDeps = function(cb) {
 		JanusStreamer.ensure_janus(function(avail) {
 			__janus_imported = avail;
-			callback();
+			cb();
 		});
 	};
 
@@ -233,7 +242,7 @@ export function Streamer() {
 				tools.slider.setRange($("stream-h264-gop-slider"), l.h264_gop.min, l.h264_gop.max);
 			}
 
-			// tools.feature.setEnabled($("stream-quality"), f.quality); // Only on s.encoder.quality
+			tools.feature.setEnabled($("stream-quality"), f.quality);
 			tools.feature.setEnabled($("stream-resolution"), f.resolution);
 			tools.feature.setEnabled($("stream-h264-bitrate"), f.h264);
 			tools.feature.setEnabled($("stream-h264-gop"), f.h264);
@@ -241,6 +250,7 @@ export function Streamer() {
 			if (!f.h264) {
 				tools.feature.setEnabled($("stream-audio"), false);
 				tools.feature.setEnabled($("stream-mic"), false);
+				tools.feature.setEnabled($("stream-cam"), false);
 			}
 
 			let mode = tools.storage.get("stream.mode", "janus");
@@ -253,27 +263,30 @@ export function Streamer() {
 			tools.radio.clickValue("stream-mode-radio", mode);
 		}
 
+		if (state.applied) {
+			let a = state.applied;
+			if (a.resolution !== undefined) {
+				let el = $("stream-resolution-selector");
+				if (!tools.selector.hasValue(el, a.resolution)) {
+					tools.selector.addOption(el, a.resolution, a.resolution);
+				}
+				el.value = a.resolution;
+			}
+			if (a.quality !== undefined) {
+				tools.slider.setValue($("stream-quality-slider"), Math.max(a.quality, 1));
+			}
+			if (a.desired_fps !== undefined) {
+				tools.slider.setValue($("stream-desired-fps-slider"), a.desired_fps);
+			}
+			if (a.h264_bitrate !== undefined) {
+				tools.slider.setValue($("stream-h264-bitrate-slider"), a.h264_bitrate);
+				tools.slider.setValue($("stream-h264-gop-slider"), a.h264_gop); // Following together with bitrate
+			}
+		}
+
 		if (state.streamer) {
 			let s = state.streamer;
 			__res = s.source.resolution;
-
-			{
-				let res = `${__res.width}x${__res.height}`;
-				let el = $("stream-resolution-selector");
-				if (!tools.selector.hasValue(el, res)) {
-					tools.selector.addOption(el, res, res);
-				}
-				el.value = res;
-			}
-			tools.slider.setValue($("stream-quality-slider"), Math.max(s.encoder.quality, 1));
-			tools.slider.setValue($("stream-desired-fps-slider"), s.source.desired_fps);
-			if (s.h264 && s.h264.bitrate) {
-				tools.slider.setValue($("stream-h264-bitrate-slider"), s.h264.bitrate);
-				tools.slider.setValue($("stream-h264-gop-slider"), s.h264.gop); // Following together with gop
-			}
-
-			tools.feature.setEnabled($("stream-quality"), (s.encoder.quality > 0));
-
 			__streamer.ensureStream(s);
 		}
 	};
@@ -316,7 +329,9 @@ export function Streamer() {
 				title += "No stream from PiKVM";
 			}
 		}
-		el_grab.innerText = el_info.innerText = title;
+		el_grab.innerText = title;
+		// Заменяем только первое вхождение, всё ок
+		el_info.innerText = title.replace(" / ", "\n");
 	};
 
 	var __resetStream = function(mode=null) {
@@ -326,9 +341,10 @@ export function Streamer() {
 		__streamer.stopStream();
 		let orient = tools.storage.getInt("stream.orient", 0);
 		if (mode === "janus") {
-			let allow_audio = !$("stream-video").muted;
-			let allow_mic = $("stream-mic-switch").checked;
-			__streamer = new JanusStreamer(__setActive, __setInactive, __setInfo, __organizeHook, orient, allow_audio, allow_mic);
+			let allow_audio = (tools.feature.isEnabled($("stream-audio")) && !$("stream-video").muted);
+			let allow_mic = (tools.feature.isEnabled($("stream-mic")) && $("stream-mic-switch").checked);
+			let allow_cam = (tools.feature.isEnabled($("stream-cam")) && $("stream-cam-switch").checked);
+			__streamer = new JanusStreamer(__setActive, __setInactive, __setInfo, __organizeHook, orient, allow_audio, allow_mic, allow_cam);
 			// Firefox doesn't support RTP orientation:
 			//  - https://bugzilla.mozilla.org/show_bug.cgi?id=1316448
 			tools.feature.setEnabled($("stream-orient"), !tools.browser.is_firefox);
@@ -342,6 +358,7 @@ export function Streamer() {
 			}
 			tools.feature.setEnabled($("stream-audio"), false); // Enabling in stream_janus.js
 			tools.feature.setEnabled($("stream-mic"), false); // Ditto
+			tools.feature.setEnabled($("stream-cam"), false); // Ditto
 		}
 		if (__isStreamRequired()) {
 			__streamer.ensureStream((__state && __state.streamer !== undefined) ? __state.streamer : null);

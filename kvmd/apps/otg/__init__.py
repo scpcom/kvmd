@@ -114,7 +114,7 @@ class _GadgetConfig:
         self.__msd_instance = 0
         _mkdir(meta_path)
 
-    def add_audio_mic(self, start: bool) -> None:
+    def add_audio_mic(self, starter: list[str], start: bool) -> None:
         eps = 2
         func = "uac2.usb0"
         func_path = self.__create_function(func)
@@ -124,17 +124,17 @@ class _GadgetConfig:
         _write(join(func_path, "p_ssize"), 2)
         if start:
             self.__start_function(func, eps)
-        self.__create_meta(func, "Microphone", eps)
+        self.__create_meta(func, "Microphone", eps, starter)
 
-    def add_serial(self, start: bool) -> None:
+    def add_serial(self, starter: list[str], start: bool) -> None:
         eps = 3
         func = "acm.usb0"
         self.__create_function(func)
         if start:
             self.__start_function(func, eps)
-        self.__create_meta(func, "Serial Port", eps)
+        self.__create_meta(func, "Serial Port", eps, starter)
 
-    def add_ethernet(self, start: bool, driver: str, host_mac: str, kvm_mac: str) -> None:
+    def add_ethernet(self, starter: list[str], start: bool, driver: str, host_mac: str, kvm_mac: str) -> None:
         eps = 3
         if host_mac and kvm_mac and host_mac == kvm_mac:
             raise RuntimeError("Ethernet host_mac should not be equal to kvm_mac")
@@ -163,16 +163,16 @@ class _GadgetConfig:
             _symlink(self.__profile_path, join(self.__gadget_path, "os_desc", usb.G_PROFILE_NAME))
         if start:
             self.__start_function(func, eps)
-        self.__create_meta(func, "Ethernet", eps)
+        self.__create_meta(func, "Ethernet", eps, starter)
 
-    def add_keyboard(self, start: bool, remote_wakeup: bool) -> None:
-        self.__add_hid("Keyboard", start, remote_wakeup, make_keyboard_hid())
+    def add_keyboard(self, starter: list[str], start: bool, remote_wakeup: bool) -> None:
+        self.__add_hid("Keyboard", starter, start, remote_wakeup, make_keyboard_hid())
 
-    def add_mouse(self, start: bool, remote_wakeup: bool, absolute: bool, horizontal_wheel: bool) -> None:
+    def add_mouse(self, starter: list[str], start: bool, remote_wakeup: bool, absolute: bool, horizontal_wheel: bool) -> None:
         desc = ("Absolute" if absolute else "Relative") + " Mouse"
-        self.__add_hid(desc, start, remote_wakeup, make_mouse_hid(absolute, horizontal_wheel))
+        self.__add_hid(desc, starter, start, remote_wakeup, make_mouse_hid(absolute, horizontal_wheel))
 
-    def __add_hid(self, desc: str, start: bool, remote_wakeup: bool, hid: Hid) -> None:
+    def __add_hid(self, desc: str, starter: list[str], start: bool, remote_wakeup: bool, hid: Hid) -> None:
         eps = 1
         func = f"hid.usb{self.__hid_instance}"
         func_path = self.__create_function(func)
@@ -185,11 +185,12 @@ class _GadgetConfig:
         _write_bytes(join(func_path, "report_desc"), hid.report_descriptor)
         if start:
             self.__start_function(func, eps)
-        self.__create_meta(func, desc, eps)
+        self.__create_meta(func, desc, eps, starter)
         self.__hid_instance += 1
 
-    def add_msd(
+    def add_msd(  # pylint: disable=too-many-arguments
         self,
+        starter: list[str],
         start: bool,
         user: str,
         stall: bool,
@@ -234,7 +235,7 @@ class _GadgetConfig:
         if start:
             self.__start_function(func, eps)
         desc = ("Mass Storage Drive" if self.__msd_instance == 0 else f"Extra Drive #{self.__msd_instance}")
-        self.__create_meta(func, desc, eps)
+        self.__create_meta(func, desc, eps, starter)
         self.__msd_instance += 1
 
     def __create_function(self, func: str) -> str:
@@ -250,11 +251,12 @@ class _GadgetConfig:
         else:
             get_logger().info("Will not be started: No available endpoints")
 
-    def __create_meta(self, func: str, desc: str, eps: int) -> None:
+    def __create_meta(self, func: str, desc: str, eps: int, starter: list[str]) -> None:
         _write(join(self.__meta_path, f"{func}@meta.json"), json.dumps({
             "function": func,
             "description": desc,
             "endpoints": eps,
+            "starter": ["otg", "devices", *starter, "start"],
         }))
 
 
@@ -299,7 +301,7 @@ def _cmd_start(config: Section) -> None:  # pylint: disable=too-many-statements,
 
     profile_path = join(gadget_path, usb.G_PROFILE)
     _mkdir(profile_path)
-    if config.otg.config:
+    if config.otg.config is not None:
         _mkdir(join(profile_path, "strings/0x409"))
         _write(join(profile_path, "strings/0x409/configuration"), config.otg.config)
     _write(join(profile_path, "MaxPower"), config.otg.max_power)
@@ -323,34 +325,36 @@ def _cmd_start(config: Section) -> None:  # pylint: disable=too-many-statements,
     if config.kvmd.msd.type == "otg":
         logger.info("===== MSD =====")
         gc.add_msd(
+            starter=["msd"],
             start=cod.msd.start,
             user=config.otg.user,
-            inquiry_string_cdrom=usb.make_inquiry_string(**cod.msd.default.inquiry_string.cdrom._unpack()),
-            inquiry_string_flash=usb.make_inquiry_string(**cod.msd.default.inquiry_string.flash._unpack()),
+            inquiry_string_cdrom=make_inquiry_string(cod.msd.default.inquiry_string.cdrom),
+            inquiry_string_flash=make_inquiry_string(cod.msd.default.inquiry_string.flash),
             **cod.msd.default._unpack(ignore="inquiry_string"),
         )
         if cod.drives.enabled:
             for count in range(cod.drives.count):
                 logger.info("===== MSD Extra: %d =====", count + 1)
                 gc.add_msd(
+                    starter=["drives"],
                     start=cod.drives.start,
                     user="root",
-                    inquiry_string_cdrom=usb.make_inquiry_string(**cod.drives.default.inquiry_string.cdrom._unpack()),
-                    inquiry_string_flash=usb.make_inquiry_string(**cod.drives.default.inquiry_string.flash._unpack()),
+                    inquiry_string_cdrom=make_inquiry_string(cod.drives.default.inquiry_string.cdrom),
+                    inquiry_string_flash=make_inquiry_string(cod.drives.default.inquiry_string.flash),
                     **cod.drives.default._unpack(ignore="inquiry_string"),
                 )
 
     if cod.ethernet.enabled:
         logger.info("===== Ethernet =====")
-        gc.add_ethernet(**cod.ethernet._unpack(ignore=["enabled"]))
+        gc.add_ethernet(["ethernet"], **cod.ethernet._unpack(ignore=["enabled"]))
 
     if cod.serial.enabled:
         logger.info("===== Serial =====")
-        gc.add_serial(cod.serial.start)
+        gc.add_serial(["serial"], cod.serial.start)
 
     if cod.audio.enabled:
         logger.info("===== Microphone =====")
-        gc.add_audio_mic(cod.audio.start)
+        gc.add_audio_mic(["audio"], cod.audio.start)
 
     logger.info("===== Preparing complete =====")
 
@@ -401,10 +405,9 @@ def _cmd_stop(config: Section) -> None:
 
 
 # =====
-def main(argv: (list[str] | None)=None) -> None:
-    (parent_parser, argv, config) = init(
+def main() -> None:
+    ia = init(
         add_help=False,
-        argv=argv,
         load_hid=True,
         load_atx=True,
         load_msd=True,
@@ -412,7 +415,7 @@ def main(argv: (list[str] | None)=None) -> None:
     parser = argparse.ArgumentParser(
         prog="kvmd-otg",
         description="Control KVMD OTG device",
-        parents=[parent_parser],
+        parents=[ia.parser],
     )
     parser.set_defaults(cmd=(lambda *_: parser.print_help()))
     subparsers = parser.add_subparsers()
@@ -423,8 +426,8 @@ def main(argv: (list[str] | None)=None) -> None:
     cmd_stop_parser = subparsers.add_parser("stop", help="Stop OTG")
     cmd_stop_parser.set_defaults(cmd=_cmd_stop)
 
-    options = parser.parse_args(argv[1:])
+    options = parser.parse_args(ia.args)
     try:
-        options.cmd(config)
+        options.cmd(ia.config)
     except ValidatorError as ex:
         raise SystemExit(str(ex))

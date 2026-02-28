@@ -20,4 +20,9 @@
 # ========================================================================== #
 
 
-__version__ = "4.100"
+__version__ = "4.140"
+
+
+import multiprocessing
+
+multiprocessing.set_start_method("fork")  # FIXME

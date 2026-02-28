@@ -38,7 +38,7 @@ from ...logging import get_logger
 from ...errors import OperationError
 
 from ... import aiotools
-from ... import aioproc
+from ... import aiomulti
 
 from ...htserver import HttpExposed
 from ...htserver import exposed_http
@@ -104,7 +104,7 @@ class StreamerH264NotSupported(OperationError):
 class _Subsystem:
     name:          str
     event_type:    str
-    sysprep:       (Callable[[], None] | None)
+    sysprep:       (Callable[[], Coroutine[Any, Any, None]] | None)
     systask:       (Callable[[], Coroutine[Any, Any, None]] | None)
     cleanup:       (Callable[[], Coroutine[Any, Any, dict]] | None)
     trigger_state: (Callable[[], Coroutine[Any, Any, None]] | None) = None
@@ -144,10 +144,10 @@ class KvmdServer(HttpServer):  # pylint: disable=too-many-arguments,too-many-ins
 
     def __init__(  # pylint: disable=too-many-arguments,too-many-locals
         self,
-        auth_manager: AuthManager,
-        info_manager: InfoManager,
+        auth: AuthManager,
+        im: InfoManager,
         log_reader: (LogReader | None),
-        user_gpio: UserGpio,
+        ugpio: UserGpio,
         ocr: Ocr,
         switch: Switch,
 
@@ -164,7 +164,7 @@ class KvmdServer(HttpServer):  # pylint: disable=too-many-arguments,too-many-ins
 
         super().__init__()
 
-        self.__auth_manager = auth_manager
+        self.__auth = auth
         self.__hid = hid
         self.__streamer = streamer
         self.__snapshoter = snapshoter  # Not a component: No state or cleanup
@@ -174,10 +174,10 @@ class KvmdServer(HttpServer):  # pylint: disable=too-many-arguments,too-many-ins
         self.__hid_api = HidApi(hid, keymap_path)  # Ugly hack to get keymaps state
         self.__apis: list[object] = [
             self,
-            AuthApi(auth_manager),
-            InfoApi(info_manager),
+            AuthApi(auth),
+            InfoApi(im),
             LogApi(log_reader),
-            UserGpioApi(user_gpio),
+            UserGpioApi(ugpio),
             self.__hid_api,
             AtxApi(atx),
             MsdApi(msd),
@@ -188,15 +188,15 @@ class KvmdServer(HttpServer):  # pylint: disable=too-many-arguments,too-many-ins
             NanokvmApi(),
         ]
         self.__subsystems = [
-            _Subsystem.make(auth_manager, "Auth manager"),
-            _Subsystem.make(user_gpio,    "User-GPIO",    self.__EV_GPIO_STATE),
-            _Subsystem.make(hid,          "HID",          self.__EV_HID_STATE),
-            _Subsystem.make(atx,          "ATX",          self.__EV_ATX_STATE),
-            _Subsystem.make(msd,          "MSD",          self.__EV_MSD_STATE),
-            _Subsystem.make(streamer,     "Streamer",     self.__EV_STREAMER_STATE),
-            _Subsystem.make(ocr,          "OCR",          self.__EV_OCR_STATE),
-            _Subsystem.make(info_manager, "Info manager", self.__EV_INFO_STATE),
-            _Subsystem.make(switch,       "Switch",       self.__EV_SWITCH_STATE),
+            _Subsystem.make(auth,     "Auth"),
+            _Subsystem.make(ugpio,    "GPIO",     self.__EV_GPIO_STATE),
+            _Subsystem.make(hid,      "HID",      self.__EV_HID_STATE),
+            _Subsystem.make(atx,      "ATX",      self.__EV_ATX_STATE),
+            _Subsystem.make(msd,      "MSD",      self.__EV_MSD_STATE),
+            _Subsystem.make(streamer, "Streamer", self.__EV_STREAMER_STATE),
+            _Subsystem.make(ocr,      "OCR",      self.__EV_OCR_STATE),
+            _Subsystem.make(im,       "Info",     self.__EV_INFO_STATE),
+            _Subsystem.make(switch,   "Switch",   self.__EV_SWITCH_STATE),
         ]
 
         self.__streamer_notifier = aiotools.AioNotifier()
@@ -264,14 +264,16 @@ class KvmdServer(HttpServer):  # pylint: disable=too-many-arguments,too-many-ins
     # ===== SYSTEM STUFF
 
     def run(self, **kwargs: Any) -> None:  # type: ignore  # pylint: disable=arguments-differ
-        for sub in self.__subsystems:
-            if sub.sysprep:
-                sub.sysprep()
-        aioproc.rename_process("main")
+        aiomulti.rename_process("main")
         super().run(**kwargs)
 
     async def _check_request_auth(self, exposed: HttpExposed, req: Request) -> None:
-        await check_request_auth(self.__auth_manager, exposed, req)
+        await check_request_auth(self.__auth, exposed, req)
+
+    async def _before_app(self) -> None:
+        for sub in self.__subsystems:
+            if sub.sysprep:
+                await sub.sysprep()
 
     async def _init_app(self) -> None:
         aiotools.create_deadly_task("Stream controller", self.__stream_controller())
@@ -305,10 +307,13 @@ class KvmdServer(HttpServer):  # pylint: disable=too-many-arguments,too-many-ins
                     logger.exception("Cleanup error on %s", sub.name)
         logger.info("On-Cleanup complete")
 
-    async def _on_ws_opened(self, _: WsSession) -> None:
+    def _on_ws_added(self, ws: WsSession) -> None:
+        self.__auth.start_ws_session(ws.token)
+        self.__hid.clear_events()
         self.__streamer_notifier.notify()
 
-    async def _on_ws_closed(self, _: WsSession) -> None:
+    def _on_ws_removed(self, ws: WsSession) -> None:
+        self.__auth.stop_ws_session(ws.token)
         self.__hid.clear_events()
         self.__streamer_notifier.notify()
 
@@ -323,8 +328,11 @@ class KvmdServer(HttpServer):  # pylint: disable=too-many-arguments,too-many-ins
     async def __stream_controller(self) -> None:
         prev = False
         while True:
+            clients = self.__get_stream_clients()
+            await self._broadcast_ws_event(self.__EV_CLIENTS_STATE, {"count": clients})  # FIXME
+
             cur = (
-                bool(self.__get_stream_clients())
+                bool(clients)
                 or self.__snapshoter.snapshoting()
                 or self.__stream_forever
             )
@@ -332,8 +340,11 @@ class KvmdServer(HttpServer):  # pylint: disable=too-many-arguments,too-many-ins
                 await self.__streamer.ensure_start()
             elif prev and not cur:
                 await self.__streamer.ensure_stop()
+            prev = cur
 
             if self.__new_streamer_params:
+                if (await self.__streamer_notifier.wait(timeout=1)) >= 0:
+                    continue
                 self.__streamer.set_params(self.__new_streamer_params)
                 self.__new_streamer_params = {}
                 self.__reset_streamer = True
@@ -342,13 +353,11 @@ class KvmdServer(HttpServer):  # pylint: disable=too-many-arguments,too-many-ins
                 await self.__streamer.ensure_restart()
                 self.__reset_streamer = False
 
-            prev = cur
-            await self._broadcast_ws_event(self.__EV_CLIENTS_STATE, {"count": self.__get_stream_clients()})  # FIXME
             await self.__streamer_notifier.wait()
 
     async def __stream_snapshoter(self) -> None:
         await self.__snapshoter.run(
-            is_live=(lambda: bool(self.__get_stream_clients)),
+            is_live=(lambda: bool(self.__get_stream_clients())),
             notifier=self.__streamer_notifier,
         )
 

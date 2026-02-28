@@ -10,12 +10,12 @@ mixin about_tab(name, title, checked=false)
 				span.code-comment No data
 
 
-.window#about-window(data-show-centered)
+.hidden.window#about-window(data-wm-window-show-centered)
 	.window-header
 		.window-grab About
 		.window-buttons
-			button.window-button-original &bull;
-			button.window-button-close #[b &times;]
+			button(data-wm-window-set-original)
+			button(data-wm-window-close)
 
 	#about
 		table
@@ -40,7 +40,7 @@ mixin about_tab(name, title, checked=false)
 				div
 					span.code-comment
 						| // You can get this JSON using handle
-						| #[a(target="_blank" href=`${root_prefix}api/info?fields=meta`) /api/info?fields=meta]#[br]
+						| #[a(target="_blank" href=`${root_prefix}api/info?legacy=0&fields=meta`) /api/info?legacy=0&amp;fields=meta]#[br]
 						| // In the standard configuration this data#[br]
 						| // is specified in the file /etc/kvmd/meta.yaml
 					br

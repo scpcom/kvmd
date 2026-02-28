@@ -21,6 +21,7 @@
 
 
 import os
+import asyncio
 import contextlib
 import time
 
@@ -317,7 +318,7 @@ class MsdFileWriter(BaseMsdWriter):  # pylint: disable=too-many-instance-attribu
     async def __sync(self) -> None:
         assert self.__file is not None
         await self.__file.flush()  # type: ignore
-        await aiotools.run_async(os.fsync, self.__file.fileno())  # type: ignore
+        await asyncio.to_thread(os.fsync, self.__file.fileno())  # type: ignore
 
 
 # =====

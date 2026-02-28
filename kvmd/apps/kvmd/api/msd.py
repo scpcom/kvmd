@@ -20,6 +20,7 @@
 # ========================================================================== #
 
 
+import asyncio
 import lzma
 import time
 
@@ -34,7 +35,6 @@ from aiohttp.web import StreamResponse
 
 from ....logging import get_logger
 
-from .... import aiotools
 from .... import htclient
 
 from ....htserver import exposed_http
@@ -68,11 +68,11 @@ class MsdApi:
     @exposed_http("POST", "/msd/set_params")
     async def __set_params_handler(self, req: Request) -> Response:
         params = {
-            key: validator(req.query.get(param))
+            key: validator(req.query.get(param))  # type: ignore
             for (param, key, validator) in [
-                ("image", "name", (lambda arg: str(arg).strip() and valid_msd_image_name(arg))),
+                ("image", "name",  valid_msd_image_name.mk(allow_eject=True)),
                 ("cdrom", "cdrom", valid_bool),
-                ("rw", "rw", valid_bool),
+                ("rw",    "rw",    valid_bool),
             ]
             if req.query.get(param) is not None
         }
@@ -119,13 +119,13 @@ class MsdApi:
                     buf = b""
                     try:
                         async for chunk in reader.read_chunked():
-                            buf += await aiotools.run_async(compressor.compress, chunk)
+                            buf += await asyncio.to_thread(compressor.compress, chunk)
                             if len(buf) >= limit:
                                 yield buf
                                 buf = b""
                     finally:
                         # Закрыть в любом случае
-                        buf += await aiotools.run_async(compressor.flush)
+                        buf += await asyncio.to_thread(compressor.flush)
                     if len(buf) > 0:
                         yield buf
 
