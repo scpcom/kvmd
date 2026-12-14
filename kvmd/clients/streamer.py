@@ -25,8 +25,9 @@ import asyncio
 import contextlib
 import dataclasses
 import functools
-import types
 
+from typing import Any
+from typing import cast
 from typing import Callable
 from typing import Awaitable
 from typing import Generator
@@ -158,6 +159,25 @@ def _http_reading_handle_errors() -> Generator[None]:
         raise StreamerTempError(tools.efmt(ex))
 
 
+class _CheckedStreamReader:
+    """Keep the multipart EOF workaround without mutating aiohttp's reader.
+
+    Recent aiohttp readers use slots, so their read method is read-only.
+    The multipart reader only needs the underlying reader's public methods.
+    """
+
+    def __init__(self, reader: aiohttp.StreamReader) -> None:
+        self.__reader = reader
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.__reader, name)
+
+    async def read(self, n: int=-1) -> bytes:
+        if self.__reader.is_eof():
+            raise StreamerTempError("StreamReader.read(): Reached EOF")
+        return (await self.__reader.read(n))
+
+
 class HttpStreamerClient(BaseHttpClient, BaseStreamerClient):
     def make_session(self) -> HttpStreamerClientSession:
         return HttpStreamerClientSession(self._make_http_session)
@@ -179,8 +199,7 @@ class HttpStreamerClient(BaseHttpClient, BaseStreamerClient):
                 ) as resp:
 
                     htclient.raise_not_200(resp)
-                    reader = aiohttp.MultipartReader.from_response(resp)
-                    self.__patch_stream_reader(reader.resp.content)
+                    reader = aiohttp.MultipartReader(resp.headers, cast(aiohttp.StreamReader, _CheckedStreamReader(resp.content)))
 
                     async def read_frame(key_required: bool) -> dict:
                         _ = key_required
@@ -202,19 +221,6 @@ class HttpStreamerClient(BaseHttpClient, BaseStreamerClient):
                             }
 
                     yield read_frame
-
-    def __patch_stream_reader(self, reader: aiohttp.StreamReader) -> None:
-        # https://github.com/pikvm/pikvm/issues/92
-        # Infinite looping in BodyPartReader.read() because _at_eof flag.
-
-        orig_read = reader.read
-
-        async def read(self: aiohttp.StreamReader, n: int=-1) -> bytes:  # pylint: disable=invalid-name
-            if self.is_eof():
-                raise StreamerTempError("StreamReader.read(): Reached EOF")
-            return (await orig_read(n))
-
-        reader.read = types.MethodType(read, reader)  # type: ignore
 
     def __str__(self) -> str:
         return "HttpStreamerClient()"
@@ -264,15 +270,16 @@ class MemsinkStreamerClient(BaseStreamerClient):
                         while True:
                             frame = await asyncio.to_thread(sink.wait_frame, key_required)
                             if frame is not None:
-                                self.__check_format(frame["format"])
+                                frame["format"] = self.__check_format(frame["format"])
                                 return frame
                 yield read_frame
 
-    def __check_format(self, fmt: int) -> None:
+    def __check_format(self, fmt: int) -> int:
         if fmt == StreamerFormats._MJPEG:  # pylint: disable=protected-access
             fmt = StreamerFormats.JPEG
         if fmt != self.__fmt:
             raise StreamerPermError("Invalid sink format")
+        return fmt
 
     def __str__(self) -> str:
         return f"MemsinkStreamerClient({self.__kwargs['obj']})"

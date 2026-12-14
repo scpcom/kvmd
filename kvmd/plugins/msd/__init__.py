@@ -131,7 +131,7 @@ class BaseMsdWriter:
 
 
 class BaseMsd(BasePlugin):
-    def __init__(self, c: Section, nbd: NbdClient) -> None:
+    def __init__(self, c: Section, nbd: "NbdClient") -> None:
         super().__init__(c)
         _ = nbd
 

@@ -22,7 +22,6 @@
 
 import errno
 import argparse
-import os
 
 from ...validators.basic import valid_bool
 from ...validators.basic import valid_int_f0
@@ -34,10 +33,6 @@ from .. import init
 
 
 # =====
-def _has_param(instance: int, param: str) -> bool:
-    return os.access(_get_param_path(instance, param), os.F_OK)
-
-
 def _get_param_path(instance: int, param: str) -> str:
     return usb.get_gadget_path(usb.G_FUNCTIONS, f"mass_storage.usb{instance}/lun.0", param)
 
@@ -87,15 +82,11 @@ def main() -> None:
         raise SystemExit(f"Error: KVMD MSD not using 'otg'"
                          f" (now configured {ia.config.kvmd.msd.type!r})")
 
-    has_param = (lambda param: _has_param(options.instance, param))
     set_param = (lambda param, value: _set_param(options.instance, param, value))
     get_param = (lambda param: _get_param(options.instance, param))
 
     if options.eject:
-        if has_param("forced_eject"):
-            set_param("forced_eject", "")
-        else:
-            set_param("file", "")
+        set_param("forced_eject", "")
 
     if options.set_cdrom is not None:
         set_param("cdrom", str(int(options.set_cdrom)))

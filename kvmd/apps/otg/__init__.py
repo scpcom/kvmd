@@ -459,7 +459,7 @@ def _cmd_start(config: Section) -> None:  # pylint: disable=too-many-statements,
                          co.remote_wakeup, (not ckhm.absolute), ckhm.horizontal_wheel)
         logger.info("===== HID-Mouse =====")
         gc.add_mouse(["hid", "mouse"], cod.hid.mouse.start,
-                     co.remote_wakeup, (not ckhm.absolute), ckhm.horizontal_wheel)
+                     co.remote_wakeup, ckhm.absolute, ckhm.horizontal_wheel)
 
     def make_inquiry_string(isc: Section) -> str:
         kwargs = isc._unpack()

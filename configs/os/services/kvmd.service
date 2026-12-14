@@ -1,6 +1,7 @@
 [Unit]
 Description=PiKVM - The main daemon
-After=network.target network-online.target nss-lookup.target
+After=network.target network-online.target nss-lookup.target nanokvm.service
+Conflicts=nanokvm.service
 
 [Service]
 User=root
@@ -12,7 +13,7 @@ AmbientCapabilities=CAP_NET_RAW
 
 ExecStart=/usr/bin/kvmd --run
 TimeoutStopSec=10
-KillMode=process
+KillMode=mixed
 
 Environment="LD_LIBRARY_PATH=/opt/lib"
 

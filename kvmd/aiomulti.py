@@ -106,11 +106,32 @@ class AioMpProcess:
 
         prev = self.__proc.is_alive()
 
-        if timeout > 0:
+        if prev:
+            # The multiprocessing sentinel also works on kernels without pidfd_open.
+            # Its descriptor belongs to Process and must not be closed here.
             loop = asyncio.get_running_loop()
-            end_time = loop.time() + timeout
-            while self.__proc.is_alive() and loop.time() < end_time:
-                await asyncio.sleep(0.01)
+            fut: asyncio.Future[None] = loop.create_future()
+
+            def exited() -> None:
+                if not fut.done():
+                    fut.set_result(None)
+
+            fd = self.__proc.sentinel
+            loop.add_reader(fd, exited)
+            try:
+                if timeout > 0:
+                    await asyncio.wait_for(fut, timeout)
+                else:
+                    await fut
+            except TimeoutError:
+                pass
+            else:
+                # The pipe may close just before the kernel makes waitpid() ready.
+                # Reap in a worker so readiness never reports a still-running child.
+                loop.remove_reader(fd)
+                await asyncio.to_thread(self.__proc.join)
+            finally:
+                loop.remove_reader(fd)
 
         # Crank the internal MP machinery and return a status code.
         # It should be non-blocking.

@@ -41,7 +41,8 @@ from ....yamlconf import Option
 from ....clients.nbd import NbdClient
 from ....nbd.types import NbdImage
 
-from ....validators.os import valid_command, valid_abs_path
+from ....validators.os import valid_command
+from ....validators.os import valid_abs_path
 
 from .... import tools
 from .... import aiotools
@@ -138,13 +139,13 @@ class _State:
 
 # =====
 class Plugin(BaseMsd):  # pylint: disable=too-many-instance-attributes
-    def __init__(self, c: Section, msd_path: str, nbd: NbdClient) -> None:
+    def __init__(self, c: Section, nbd: NbdClient) -> None:
         super().__init__(c, nbd)
 
         self.__nbd = Nbd(nbd)
 
         self.__drive = Drive(instance=0, lun=0)
-        self.__storage = Storage(msd_path, c.remount_cmd)
+        self.__storage = Storage(c.remount_cmd, c.msd_path)
 
         self.__reader: (MsdFileReader | None) = None
         self.__writer: (MsdFileWriter | None) = None
@@ -156,12 +157,11 @@ class Plugin(BaseMsd):  # pylint: disable=too-many-instance-attributes
     @classmethod
     def get_plugin_options(cls) -> dict:
         return {
+            "msd_path": Option("", type=valid_abs_path, if_empty=""),
             "remount_cmd": Option([
                 "/usr/bin/sudo", "--non-interactive",
                 "/usr/bin/kvmd-helper-otgmsd-remount", "{mode}",
             ], type=valid_command),
-
-            "msd_path": Option("/var/lib/kvmd/msd", type=valid_abs_path),
         }
 
     # =====

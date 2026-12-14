@@ -77,7 +77,7 @@ class Drive:
             pass
 
     def set_image_path(self, path: str) -> None:
-        if path or not self.__has_param("forced_eject"):
+        if path:
             try:
                 self.__set_param("file", path)
             except OSError as ex:
@@ -106,9 +106,6 @@ class Drive:
         return (not int(self.__get_param("ro")))
 
     # =====
-
-    def __has_param(self, param: str) -> bool:
-        return os.access(os.path.join(self.__lun_path, param), os.F_OK)
 
     def __get_param(self, param: str) -> str:
         with open(os.path.join(self.__lun_path, param)) as file:

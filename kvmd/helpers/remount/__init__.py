@@ -28,8 +28,6 @@ import grp
 import shutil
 import subprocess
 
-from typing import Callable
-
 from ...fstab import Partition
 from ...fstab import find_msd
 from ...fstab import find_pst
@@ -106,20 +104,16 @@ def _fix_pst(part: Partition) -> None:
         _chmod(part.root_path, 0o1775)
 
 
-def _find_msd_wrapper() -> Partition:
-    return find_msd("")
-
-
 # =====
 def main() -> None:
     if len(sys.argv) != 2 or sys.argv[1] not in ["ro", "rw"]:
         raise SystemExit(f"Usage: {sys.argv[0]} [ro|rw]")
 
-    finder: (Callable[[], Partition] | None) = None
+    finder = None
     fix = None
     app = os.path.basename(sys.argv[0])
     if app == "kvmd-helper-otgmsd-remount":
-        finder = _find_msd_wrapper
+        finder = find_msd
         fix = _fix_msd
     elif app == "kvmd-helper-pst-remount":
         finder = find_pst

@@ -54,9 +54,9 @@ http {
 	}
 
 	server {
-		listen ${https_ipv4}:${https_port} ssl;
+		listen ${https_ipv4}:${https_port} ssl http2;
 		% if ipv6_enabled:
-		listen [${https_ipv6}]:${https_port} ssl;
+		listen [${https_ipv6}]:${https_port} ssl http2;
 		% endif
 		include /etc/kvmd/nginx/ssl.conf;
 		include /etc/kvmd/nginx/kvmd.ctx-server.conf;

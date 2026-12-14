@@ -202,8 +202,9 @@ def _check_image_name(name: str) -> None:
 
 
 class Storage:
-    def __init__(self, msd_path: str, remount_cmd: list[str]) -> None:
+    def __init__(self, remount_cmd: list[str], msd_path: str="") -> None:
         self.__remount_cmd = remount_cmd
+        self.__msd_path = msd_path
 
         self.__root_path: (str | None) = None
         self.__images: (dict[str, FileImage] | None) = None
@@ -226,7 +227,7 @@ class Storage:
 
     async def is_enabled(self) -> bool:
         try:
-            root_path = fstab.find_msd(msd_path).root_path
+            root_path = fstab.find_msd(self.__msd_path).root_path
         except Exception:
             return False
         return (await aiofiles.os.access(root_path, (os.R_OK | os.X_OK)))
@@ -250,7 +251,7 @@ class Storage:
         self.__images = None
         self.__parts = None
 
-        root_path = fstab.find_msd(msd_path).root_path
+        root_path = fstab.find_msd(self.__msd_path).root_path
         images: dict[str, FileImage] = {}
         parts: dict[str, _Part] = {}
 

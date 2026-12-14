@@ -7,6 +7,9 @@ from typing import AsyncGenerator
 
 from ... import aiotools
 from ...logging import get_logger
+from ...yamlconf import Section
+from ...yamlconf import Option
+from ...validators.os import valid_abs_path
 
 from . import AtxError
 from . import AtxIsBusyError
@@ -46,14 +49,21 @@ class GpioWatcher:
 
 
 class Plugin(BaseAtx):
-    def __init__(self) -> None:
-        self.__script_path = "/etc/kvmd/scripts/atx.sh"
+    def __init__(self, c: Section) -> None:
+        super().__init__(c)
+        self.__script_path = c.script
         self.__notifier = aiotools.AioNotifier()
         self.__region = aiotools.AioExclusiveRegion(AtxIsBusyError, self.__notifier)
 
         gpio_list = self._read_led_gpios()
         self.__watcher = GpioWatcher(gpio_list)
-        self.__watcher.setup()
+
+    @classmethod
+    def get_plugin_options(cls) -> dict:
+        return {"script": Option("/etc/kvmd/scripts/atx.sh", type=valid_abs_path)}
+
+    async def sysprep(self) -> None:
+        await asyncio.to_thread(self.__watcher.setup)
 
     def _read_led_gpios(self) -> list[int]:
         gpio_nums = []
@@ -206,14 +216,14 @@ class Plugin(BaseAtx):
         if not script_action:
             raise AtxError(f"Unsupported action: {action}")
 
-        cmd = f"bash {self.__script_path} {script_action}"
+        cmd = ["/bin/bash", self.__script_path, script_action]
 
         try:
             def run_command() -> subprocess.CompletedProcess:
-                return subprocess.run(cmd, shell=True, capture_output=True, text=True, timeout=10, check=False)
+                return subprocess.run(cmd, capture_output=True, text=True, timeout=10, check=False)
 
             try:
-                result = await aiotools.asyncio.to_thread(run_command)
+                result = await asyncio.to_thread(run_command)
 
                 if result.returncode != 0:
                     error = result.stderr.strip() if result.stderr else "Unknown error"
