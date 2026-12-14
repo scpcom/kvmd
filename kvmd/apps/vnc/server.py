@@ -224,13 +224,25 @@ class _Client(RfbClient):  # pylint: disable=too-many-instance-attributes
         while True:
             try:
                 streaming = False
+                gop = 0
                 async with streamer.reading() as read_frame:
                     while True:
-                        frame = await read_frame(not self.__fb_has_key)
+                        # 3600 = 30fps * 60 * 2m
+                        frame = await read_frame((not self.__fb_has_key) or (gop > 3600))
+
+                        if frame["format"] == StreamerFormats.H264:
+                            if frame["key"] or frame["gop"] > 0:
+                                gop = 0
+                            else:
+                                gop += 1
+                        else:
+                            gop = 0
+
                         if not streaming:
                             logger.info("%s [streamer]: Streaming ...", self._remote)
                             streaming = True
                         await self.__queue_frame(frame)
+
             except StreamerError as ex:
                 if isinstance(ex, StreamerPermError):
                     streamer = self.__get_default_streamer()
@@ -266,7 +278,7 @@ class _Client(RfbClient):  # pylint: disable=too-many-instance-attributes
 
     async def __make_text_frame(self, text: str) -> dict:
         return {
-            "data": (await make_text_jpeg(self._width, self._height, self._encodings.tight_jpeg_quality, text)),
+            "data": (await make_text_jpeg(self._width, self._height, self._encodings.jpeg_quality, text)),
             "width": self._width,
             "height": self._height,
             "format": StreamerFormats.JPEG,
@@ -424,7 +436,7 @@ class _Client(RfbClient):  # pylint: disable=too-many-instance-attributes
         self.__stage2_encodings_accepted.set_passed(multi=True)
 
         has_quality = (await self.__kvmd_session.streamer.get_state())["features"]["quality"]
-        quality = (self._encodings.tight_jpeg_quality if has_quality else None)
+        quality = (self._encodings.jpeg_quality if has_quality else None)
         get_logger(0).info("%s [main]: Applying streamer params: jpeg_quality=%s; desired_fps=%d ...",
                            self._remote, quality, self.__desired_fps)
         await self.__kvmd_session.streamer.set_params(quality, self.__desired_fps)
@@ -563,4 +575,3 @@ class VncServer:  # pylint: disable=too-many-instance-attributes
 
     def run(self) -> None:
         aiotools.run(self.__inner_run())
-        get_logger().info("Bye-bye")

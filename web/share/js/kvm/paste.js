@@ -35,13 +35,13 @@ export function Paste(__recorder) {
 	var __init__ = function() {
 		$("hid-pak-text").addEventListener("keyup", function(ev) {
 			if (ev.ctrlKey && ev.code == "Enter") {
-				$("hid-pak-button").click();
+				wm.click($("hid-pak-button"));
 			}
 		});
 
-		tools.storage.bindSimpleSwitch($("hid-pak-ask-switch"), "hid.pak.ask", true);
+		tools.config.bindSimpleSwitch($("hid-pak-ask-switch"), "hid.pak.ask", "kvm--", true);
 
-		tools.storage.bindSimpleSwitch($("hid-pak-secure-switch"), "hid.pak.secure", false, function(value) {
+		tools.config.bindSimpleSwitch($("hid-pak-secure-switch"), "hid.pak.secure", "kvm--", false, function(value) {
 			$("hid-pak-text").style.setProperty("-webkit-text-security", (value ? "disc" : "none"));
 		});
 
@@ -92,7 +92,7 @@ export function Paste(__recorder) {
 					if (http.status === 413) {
 						wm.error("Too many text for paste!");
 					} else if (http.status !== 200) {
-						wm.error("HID paste error", http.responseText);
+						wm.error("Keyboard paste error", http.responseText);
 					} else if (http.status === 200) {
 						__recorder.recordPrintEvent(text, keymap, delay);
 					}

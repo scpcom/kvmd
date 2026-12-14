@@ -22,22 +22,56 @@
 
 from .. import tools
 
+from ..errors import OperationError
+from ..errors import IsBusyError
+
 
 # =====
 class NbdError(Exception):
-    def __init__(self, msg: str, ex: (Exception | None)=None) -> None:
+    _DEFAULT_MSG = ""
+
+    def __init__(self, msg: str="", ex: (Exception | None)=None) -> None:
+        if not msg:
+            msg = self._DEFAULT_MSG
         if ex:
-            msg += ": " + tools.efmt(ex)
+            if msg:
+                msg += ": "
+            msg += tools.efmt(ex)
         super().__init__(msg)
 
 
+class NbdOperationError(NbdError, OperationError):
+    pass
+
+
+class NbdIsBusyError(NbdError, IsBusyError):
+    _DEFAULT_MSG = "Performing another NBD operation, please try again later"
+
+
 # =====
-class NbdDeviceError(NbdError):
+class NbdControllerError(NbdOperationError):
+    pass
+
+
+class NbdBoundError(NbdControllerError):
+    _DEFAULT_MSG = "NBD is already bound"
+
+
+class NbdBindError(NbdControllerError):
+    pass
+
+
+class NbdProbeError(NbdControllerError):
     pass
 
 
 # =====
-class NbdIoError(NbdError):
+class NbdDeviceError(NbdOperationError):
+    pass
+
+
+# =====
+class NbdIoError(NbdOperationError):
     pass
 
 
@@ -50,5 +84,5 @@ class NbdIoProtocolError(NbdIoError):
 
 
 # =====
-class NbdRemoteError(NbdError):
+class NbdRemoteError(NbdOperationError):
     pass

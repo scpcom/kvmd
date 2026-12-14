@@ -29,7 +29,6 @@ from typing import AsyncGenerator
 
 import aiohttp
 
-from .. import aiotools
 from .. import htclient
 from .. import htserver
 
@@ -121,7 +120,7 @@ class _AtxApiPart(_BaseApiPart):
             htclient.raise_not_200(resp)
             return (await resp.json())["result"]
 
-    async def switch_power(self, action: str) -> bool:
+    async def switch_power(self, action: str) -> bool:  # noqa vulture-ignore
         session = self._ensure_http_session()
         try:
             async with session.post(
@@ -162,7 +161,7 @@ class KvmdClientWs:
         self.__ws = ws
         self.__communicated = False
 
-    async def communicate(self) -> AsyncGenerator[tuple[str, dict], None]:  # pylint: disable=too-many-branches
+    async def communicate(self) -> AsyncGenerator[tuple[str, dict]]:  # pylint: disable=too-many-branches
         assert not self.__communicated
         self.__communicated = True
         try:
@@ -177,12 +176,7 @@ class KvmdClientWs:
                     case _:
                         raise RuntimeError(f"Unhandled WS message type: {msg!r}")
         finally:
-            try:
-                await aiotools.shield_fg(self.__ws.close())
-            except Exception:
-                pass
-            finally:
-                self.__communicated = False
+            self.__communicated = False
 
     async def send_key_event(self, key: int, state: bool) -> None:
         mask = (0b10000000 | int(bool(state)))
@@ -223,7 +217,7 @@ class KvmdClientSession(BaseHttpClientSession):
         self.switch = _SwitchApiPart(self._ensure_http_session)
 
     @contextlib.asynccontextmanager
-    async def ws(self, stream: bool=True) -> AsyncGenerator[KvmdClientWs, None]:
+    async def ws(self, stream: bool=True) -> AsyncGenerator[KvmdClientWs]:
         session = self._ensure_http_session()
         async with session.ws_connect("/ws", params={"stream": int(stream)}) as ws:
             yield KvmdClientWs(ws)

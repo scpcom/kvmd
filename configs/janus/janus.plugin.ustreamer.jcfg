@@ -1,6 +1,10 @@
 video: {
 	sink = "kvmd::ustreamer::h264"
 }
+vplay: {
+	sink = "kvmd::ucamera::h264"
+	device = "/dev/kvmd-camera"
+}
 acap: {
 	device = "hw:0,0"
 	sampling_rate = 48000

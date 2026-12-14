@@ -28,9 +28,9 @@ from kvmd.validators import ValidatorError
 from kvmd.validators.hw import valid_tty_speed
 from kvmd.validators.hw import valid_gpio_pin
 from kvmd.validators.hw import valid_gpio_pin_optional
-from kvmd.validators.hw import valid_otg_gadget
 from kvmd.validators.hw import valid_otg_id
 from kvmd.validators.hw import valid_otg_ethernet
+from kvmd.validators.hw import valid_otg_serial
 
 
 # =====
@@ -76,37 +76,6 @@ def test_fail__valid_gpio_pin_optional(arg: Any) -> None:
 
 
 # =====
-@pytest.mark.parametrize("arg", [
-    "test-",
-    "glados",
-    "test",
-    "_",
-    "_foo_bar_",
-    " aix",
-    "a" * 255,
-])
-def test_ok__valid_otg_gadget(arg: Any) -> None:
-    assert valid_otg_gadget(arg) == arg.strip()
-
-
-@pytest.mark.parametrize("arg", [
-    "тест",
-    "-molestia",
-    "te~st",
-    "-",
-    "-foo_bar",
-    "foo bar",
-    "a" * 256,
-    "  ",
-    "",
-    None,
-])
-def test_fail__valid_otg_gadget(arg: Any) -> None:
-    with pytest.raises(ValidatorError):
-        print(valid_otg_gadget(arg))
-
-
-# =====
 @pytest.mark.parametrize("arg", ["0 ", 0, 1, 13, 65535])
 def test_ok__valid_otg_id(arg: Any) -> None:
     value = valid_otg_id(arg)
@@ -130,3 +99,15 @@ def test_ok__valid_otg_ethernet(arg: Any) -> None:
 def test_fail__valid_otg_ethernet(arg: Any) -> None:
     with pytest.raises(ValidatorError):
         print(valid_otg_ethernet(arg))
+
+
+# =====
+@pytest.mark.parametrize("arg", ["ACM ", "Acm ", " gser", "GSER"])
+def test_ok__valid_otg_serial(arg: Any) -> None:
+    assert valid_otg_serial(arg) == arg.strip().lower()
+
+
+@pytest.mark.parametrize("arg", ["test", "", None])
+def test_fail__valid_otg_serial(arg: Any) -> None:
+    with pytest.raises(ValidatorError):
+        print(valid_otg_serial(arg))

@@ -39,7 +39,7 @@ export function Atx(__recorder) {
 		$("atx-power-led").title = "Power Led";
 		$("atx-hdd-led").title = "Disk Activity Led";
 
-		tools.storage.bindSimpleSwitch($("atx-ask-switch"), "atx.ask", true);
+		tools.config.bindSimpleSwitch($("atx-ask-switch"), "atx.ask", "kvm--", true);
 
 		tools.el.setOnClick($("atx-power-button"), () => __clickAtx("power"));
 		tools.el.setOnClick($("atx-power-button-long"), () => __clickAtx("power_long"));
@@ -107,7 +107,7 @@ export function Atx(__recorder) {
 		if ($("atx-ask-switch").checked) {
 			wm.confirm(`
 				Are you sure you want to press the <b>${tools.escape(button)}</b> button?<br>
-				Warning! This could cause data loss on the server.
+				Warning! This could cause data loss on the target host.
 			`).then(function(ok) {
 				if (ok) {
 					click_button();

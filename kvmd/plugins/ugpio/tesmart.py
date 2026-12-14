@@ -22,6 +22,7 @@
 
 import asyncio
 
+from typing import Final
 from typing import Callable
 from typing import Any
 
@@ -32,6 +33,7 @@ from ...logging import get_logger
 from ... import tools
 from ... import aiotools
 
+from ...yamlconf import Section
 from ...yamlconf import Option
 
 from ...validators.basic import valid_number
@@ -52,33 +54,24 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
         self,
         instance_name: str,
         notifier: aiotools.AioNotifier,
-
-        host: str,
-        port: int,
-
-        device_path: str,
-        speed: int,
-
-        timeout: float,
-        switch_delay: float,
-        state_poll: float,
+        c: Section,
     ) -> None:
 
-        super().__init__(instance_name, notifier)
+        super().__init__(instance_name, notifier, c)
 
-        self.__host = host
-        self.__port = port
+        self.__host: Final[str] = c.host
+        self.__port: Final[int] = c.port
 
-        self.__device_path = device_path
-        self.__speed = speed
+        self.__device_path: Final[str] = c.device
+        self.__speed:       Final[int] = c.speed
 
-        self.__timeout = timeout
-        self.__switch_delay = switch_delay
-        self.__state_poll = state_poll
+        self.__timeout:      Final[float] = c.timeout
+        self.__switch_delay: Final[float] = c.switch_delay
+        self.__state_poll:   Final[float] = c.state_poll
 
         self.__reader: (asyncio.StreamReader | None) = None
         self.__writer: (asyncio.StreamWriter | None) = None
-        self.__active: int = -1
+        self.__active: (int | None) = -1
         self.__update_notifier = aiotools.AioNotifier()
 
     @classmethod
@@ -87,7 +80,7 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
             "host":         Option("",   type=valid_ip_or_host, if_empty=""),
             "port":         Option(5000, type=valid_port),
 
-            "device":       Option("",   type=valid_abs_path, if_empty="", unpack_as="device_path"),
+            "device":       Option("",   type=valid_abs_path, if_empty=""),
             "speed":        Option(9600, type=valid_tty_speed),
 
             "timeout":      Option(5.0,  type=valid_float_f01),
@@ -100,13 +93,13 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
         return valid_number.mk(min=0, max=15, name="TESmart channel")
 
     async def run(self) -> None:
-        prev_active = -2
+        prev_active: (int | None) = -100  # Just "no previous state"
         while True:
             try:
                 # Current active port command uses 0-based numbering (0x00->PC1...0x0F->PC16)
                 self.__active = int(await self.__send_command(b"\x10\x00"))
             except Exception:
-                pass
+                self.__active = None
             if self.__active != prev_active:
                 self._notifier.notify()
                 prev_active = self.__active
@@ -117,14 +110,16 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
         self.__active = -1
 
     async def read(self, pin: str) -> bool:
+        if self.__active is None:
+            raise GpioDriverOfflineError(self)
         return (self.__active == int(pin))
 
     async def write(self, pin: str, state: bool) -> None:
         # Switch input source command uses 1-based numbering (0x01->PC1...0x10->PC16)
-        channel = int(pin) + 1
-        assert 1 <= channel <= 16
+        ch = int(pin) + 1
+        assert 1 <= ch <= 16
         if state:
-            await self.__send_command("{:c}{:c}".format(1, channel).encode())
+            await self.__send_command("{:c}{:c}".format(1, ch).encode())
             await asyncio.sleep(self.__switch_delay)  # Slowdown
             self.__update_notifier.notify()
 
@@ -148,8 +143,8 @@ class Plugin(BaseUserGpioDriver):  # pylint: disable=too-many-instance-attribute
         except Exception as ex:
             get_logger(0).error("Can't send command to TESmart KVM [%s]:%d: %s",
                                 self.__host, self.__port, tools.efmt(ex))
+            self.__active = None
             await self.__close_device()
-            self.__active = -1
             raise GpioDriverOfflineError(self)
         finally:
             await self.__close_device()

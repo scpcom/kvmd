@@ -3,3 +3,4 @@
 KERNEL=="hidg0", GROUP="kvmd", SYMLINK+="kvmd-hid-keyboard"
 KERNEL=="hidg1", GROUP="kvmd", SYMLINK+="kvmd-hid-mouse-alt"
 KERNEL=="hidg2", GROUP="kvmd", SYMLINK+="kvmd-hid-mouse"
+KERNEL=="gpiochip0", SYMLINK+="kvmd-gpio"
