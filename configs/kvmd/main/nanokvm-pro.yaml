@@ -24,6 +24,7 @@ kvmd:
             max: 10000
             min: 100
         h264_gop:
+            default: 30
             min: 0
             max: 60
         cmd:
