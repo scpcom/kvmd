@@ -29,8 +29,7 @@ kvmd:
             max: 60
         cmd:
             - "/usr/bin/ustreamer"
-            - "--encoder=kvm-ipc"
-            - "--kvm-socket-dir=/run/kvm"
+            - "--encoder=ax-video"
             - "--quality={quality}"
             - "--desired-fps={desired_fps}"
             - "--drop-same-frames=30"
